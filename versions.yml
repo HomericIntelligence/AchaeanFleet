@@ -14,7 +14,7 @@
 athena_tools:
   platform: "linux/arm64"
   python_image: "python:3.14.10-slim-bookworm@sha256:3fe1a0b6c2d6b2ebb572906cdabeca75aeb558c0c17db5ffefbcf8094871c32b"
-  debian_snapshot: "20261105T000000Z"
+  debian_snapshot: "20261209T000000Z"
   git: "1:2.39.5-0+deb12u3"
   pip: "26.3"
   codex: "0.153.4"
