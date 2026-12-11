@@ -23,10 +23,10 @@ gates. It does not add a Compose agent service or an orchestration authority.
                         │            AchaeanFleet images           │
                         │                                          │
   bases/                │  achaean-lifeboat     (Debian root)      │
-  ├─ Dockerfile.lifeboat│   (every base builds on it)              │
-  ├─ Dockerfile.node    │  achaean-base-node    (Node 20 + tmux)   │
-  ├─ Dockerfile.python  │  achaean-base-python  (Python 3.12)      │
-  └─ Dockerfile.minimal │  achaean-base-minimal (Alpine + tmux)    │
+  ├─ Dockerfile.lifeboat│   (node + minimal build on it)           │
+  ├─ Dockerfile.node    │  achaean-base-node    (Node 26 + tmux)   │
+  ├─ Dockerfile.python  │  achaean-base-python  (Python 3.14)      │
+  └─ Dockerfile.minimal │  achaean-base-minimal (Debian + tmux)    │
                         │  vessels (each FROM a base):             │
   vessels/              │  achaean-claude    achaean-codex          │
   ├─ claude/            │  achaean-aider     achaean-goose          │

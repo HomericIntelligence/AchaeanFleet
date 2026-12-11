@@ -1,9 +1,9 @@
 # AchaeanFleet Base Image: Lifeboat
 #
-# The minimal shared root for every AchaeanFleet image. The base images
-# (node, python, minimal) build on top of this image, so every ship of the
-# line transitively carries a lifeboat. The Hephaestus isolation lane can
-# also run any image in this tree as a bounded, one-shot guest.
+# The minimal shared root for AchaeanFleet images. The node and minimal bases
+# build on top of this image; the python base is migrated separately, so ships
+# of the line carry a lifeboat. The Hephaestus isolation lane can also run any
+# image in this tree as a bounded, one-shot guest.
 #
 # This image is deliberately minimal: a digest-pinned Debian runtime and
 # nothing else. No agent tools, no credentials, no entrypoint, no health

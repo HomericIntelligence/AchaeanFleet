@@ -1,8 +1,9 @@
-"""Regression tests for the sharedachaean-lifeboat root image.
+"""Regression tests for the shared achaean-lifeboat root image.
 
-The lifeboat is the minimal, digest-pinned Debian root that every AchaeanFleet
-base builds on, so each ship of the line transitively carries a lifeboat and the
-Hephaestus isolation lane can run any fleet image as a bounded one-shot guest.
+The lifeboat is the minimal, digest-pinned Debian root that the node and
+minimal AchaeanFleet bases build on, so those ships of the line carry a
+lifeboat and the Hephaestus isolation lane can run any fleet image as a
+bounded one-shot guest. The python base migrates separately.
 
 These tests require no Docker daemon — they parse Dockerfile text only.
 Run with: pytest tests/test_lifeboat.py -v
@@ -73,3 +74,40 @@ def test_base_builds_on_lifeboat(rel_path: str) -> None:
         f"{rel_path} must build on the shared lifeboat root "
         "(FROM achaean-lifeboat) so every ship carries a lifeboat."
     )
+
+
+def test_lifeboat_root_is_debian() -> None:
+    """The lifeboat root must be a Debian image — the isolation lane binds glibc."""
+    text = LIFEBOAT.read_text()
+    from_lines = [
+        line for line in text.splitlines() if line.strip().upper().startswith("FROM ")
+    ]
+    assert from_lines, "lifeboat must declare a FROM"
+    for line in from_lines:
+        image = line.split()[1].split("@", 1)[0]
+        assert image.startswith("debian:"), (
+            f"lifeboat root must be Debian-based, found {image!r}. "
+            "The isolation contract binds the glibc Debian runtime."
+        )
+
+
+def test_lifeboat_defaults_to_nonroot_user() -> None:
+    """The last USER directive must be 'nobody'; bases override it explicitly."""
+    text = LIFEBOAT.read_text()
+    user_lines = [
+        line for line in text.splitlines() if line.strip().upper().startswith("USER ")
+    ]
+    assert user_lines, "lifeboat must declare a USER"
+    assert user_lines[-1].split()[1] == "nobody", (
+        f"lifeboat must end as the non-root 'nobody' user, found {user_lines[-1]!r}"
+    )
+
+
+def test_lifeboat_has_no_entrypoint_or_healthcheck() -> None:
+    """The root carries no entrypoint or health check; consumers own those."""
+    text = LIFEBOAT.read_text()
+    for line in text.splitlines():
+        stripped = line.strip()
+        assert not stripped.upper().startswith(("ENTRYPOINT ", "HEALTHCHECK ")), (
+            f"lifeboat must stay free of entrypoints and health checks, found {line!r}"
+        )

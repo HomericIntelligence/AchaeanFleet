@@ -26,9 +26,9 @@ foundation to build on, and each adapter maintained a private guest image.
 
 ## Decision
 
-**Add `achaean-lifeboat` as a minimal, digest-pinned Debian root that every
-AchaeanFleet base builds on, so every ship of the line transitively carries a
-lifeboat.**
+**Add `achaean-lifeboat` as a minimal, digest-pinned Debian root that the
+AchaeanFleet bases build on, so ships of the line carry a lifeboat. The node
+and minimal bases migrate in this change; the python base follows.**
 
 Key decisions:
 
@@ -36,9 +36,10 @@ Key decisions:
 
 `bases/Dockerfile.lifeboat` is a digest-pinned `debian:bookworm-slim` with no
 agent tools, no entrypoint credentials, no health check, and a non-root default
-user. The three bases (`achaean-base-node`, `achaean-base-python`,
-`achaean-base-minimal`) build on top of it and add their runtime and tooling.
-Vessels are unchanged; they still build from a base.
+user. The node and minimal bases (`achaean-base-node`, `achaean-base-minimal`)
+build on top of it and add their runtime and tooling. The python base keeps a
+direct Debian pin until its runtime is re-provisioned (see Neutral
+consequences). Vessels are unchanged; they still build from a base.
 
 ### 2. Expansion lives above the root
 
@@ -64,8 +65,9 @@ references while still requiring external bases to be digest-pinned.
 
 ### Positive
 
-- Every fleet image transitively carries a lifeboat, so the bounded isolation
-  lane has a canonical, reproducible guest root.
+- Fleet images built on the migrated bases carry a lifeboat, so the bounded
+  isolation lane has a canonical, reproducible guest root. The python base
+  joins when its migration lands.
 - One minimal root replaces per-adapter private guest images.
 - The lifeboat is digest-pinned, so the guest foundation is reproducible.
 

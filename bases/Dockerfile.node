@@ -1,13 +1,13 @@
 # AchaeanFleet Base Image: Node.js
 #
-# Provides: achaean-lifeboat + Node.js 20 + tmux + zsh + git
+# Provides: achaean-lifeboat + Node.js 26 + tmux + zsh + git
 # Compatible with the HomericIntelligence agent mesh.
 # All node-based agent vessels (Claude, Codex, Cline, Codebuff, AmpCode) FROM this.
 # Builds on the shared lifeboat root so every ship carries a lifeboat.
 #
 # Digest pinned: run scripts/pin-digests.sh to refresh when bumping base image versions.
 
-# Node.js 20 source stage — binary copied into runtime, no external scripts
+# Node.js 26 source stage — binary copied into runtime, no external scripts
 FROM node:26-slim@sha256:14bf3eac4bf209d906d3c41256597d3ab1f926b2e93a79e9bdfe1efd32454239 AS node-source
 
 # Internal base: built in this pipeline from a digest-pinned Debian root, so it
