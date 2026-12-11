@@ -62,7 +62,7 @@ base_images:
     tag: "bookworm-slim"
     digest: "sha256:67b30a61dc87758f0caf819646104f29ecbda97d920aaf5edc834128ac8493d3"
     used_by:
-      - bases/Dockerfile.minimal
+      - bases/Dockerfile.lifeboat
 
 # ---------------------------------------------------------------------------
 # Vessel tool versions

@@ -20,7 +20,8 @@ fi
 declare -A IMAGE_TO_DOCKERFILE=(
   ["node:20-slim"]="bases/Dockerfile.node"
   ["python:3.12-slim"]="bases/Dockerfile.python"
-  ["debian:bookworm-slim"]="bases/Dockerfile.minimal"
+  # The debian root now lives in the shared lifeboat, not in the minimal base.
+  ["debian:bookworm-slim"]="bases/Dockerfile.lifeboat"
 )
 
 stale_count=0

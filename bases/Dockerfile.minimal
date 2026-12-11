@@ -1,12 +1,15 @@
 # AchaeanFleet Base Image: Minimal (Debian)
 #
-# Provides: debian:bookworm-slim + Node.js 20 + tmux + zsh + git
+# Provides: achaean-lifeboat + Node.js 20 + tmux + zsh + git
 # Binary-based agent vessels (Goose, OpenCode, Worker) FROM this.
+# Builds on the shared lifeboat root so every ship carries a lifeboat.
 
 # Node.js 20 source stage — binary copied into runtime, no external scripts
 FROM node:26-slim@sha256:14bf3eac4bf209d906d3c41256597d3ab1f926b2e93a79e9bdfe1efd32454239 AS node-source
 
-FROM debian:bookworm-slim@sha256:67b30a61dc87758f0caf819646104f29ecbda97d920aaf5edc834128ac8493d3
+# Internal base: built in this pipeline from a digest-pinned Debian root, so it
+# is referenced by tag rather than pinned to an external digest here.
+FROM achaean-lifeboat:latest
 
 LABEL org.opencontainers.image.title="achaean-base-minimal"
 LABEL org.opencontainers.image.description="AchaeanFleet minimal Debian base image for AI agent containers"
@@ -20,6 +23,10 @@ LABEL org.opencontainers.image.created=${BUILD_DATE}
 LABEL org.opencontainers.image.revision=${VCS_REF}
 LABEL org.opencontainers.image.version=${VERSION}
 LABEL git-sha=${GIT_SHA}
+
+# The lifeboat root defaults to a non-root user. Switch to root for the
+# package install and user provisioning below; the image ends as agent.
+USER root
 
 # Install system dependencies and apply security patches.
 # `apt-get upgrade` is required because upstream slim base images may lag
