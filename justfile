@@ -155,7 +155,7 @@ runtime:
         echo "info: no \"Version:\" line found in runtime output (proceeding anyway)"
     fi
 
-# Build all 3 base images
+# Build all base images (lifeboat root first, then the three bases)
 build-bases:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -164,6 +164,9 @@ build-bases:
     vcs_ref="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
     version="latest"
     echo "=== Building base images (${container_cmd}) ==="
+    # The lifeboat root is built first; every base FROMs it.
+    ${container_cmd} build -f bases/Dockerfile.lifeboat -t achaean-lifeboat:latest \
+        --build-arg BUILD_DATE="${build_date}" --build-arg VCS_REF="${vcs_ref}" --build-arg VERSION="${version}" .
     ${container_cmd} build -f bases/Dockerfile.node    -t achaean-base-node:latest    \
         --build-arg BUILD_DATE="${build_date}" --build-arg VCS_REF="${vcs_ref}" --build-arg VERSION="${version}" .
     ${container_cmd} build -f bases/Dockerfile.python  -t achaean-base-python:latest  \
@@ -195,6 +198,9 @@ build-vessel NAME:
     elif [ "${base}" = "__none__" ]; then
         echo "No base image needed (standalone build)"
     else
+        # Every base FROMs the lifeboat root, so build it first.
+        echo "Building lifeboat root: achaean-lifeboat"
+        ${container_cmd} build -f "bases/Dockerfile.lifeboat" -t "achaean-lifeboat:latest" .
         echo "Building base: ${base}"
         ${container_cmd} build -f "bases/Dockerfile.${base#achaean-base-}" -t "${base}:latest" .
     fi

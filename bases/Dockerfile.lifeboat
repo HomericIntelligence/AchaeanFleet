@@ -1,0 +1,35 @@
+# AchaeanFleet Base Image: Lifeboat
+#
+# The minimal shared root for AchaeanFleet images. The node and minimal bases
+# build on top of this image; the python base is migrated separately, so ships
+# of the line carry a lifeboat. The Hephaestus isolation lane can also run any
+# image in this tree as a bounded, one-shot guest.
+#
+# This image is deliberately minimal: a digest-pinned Debian runtime and
+# nothing else. No agent tools, no credentials, no entrypoint, no health
+# check. Expansion happens in the images that build on it, never here.
+#
+# Digest pinned: run scripts/pin-digests.sh to refresh when bumping the base.
+
+FROM debian:bookworm-slim@sha256:67b30a61dc87758f0caf819646104f29ecbda97d920aaf5edc834128ac8493d3
+
+LABEL org.opencontainers.image.title="achaean-lifeboat"
+LABEL org.opencontainers.image.description="AchaeanFleet minimal lifeboat root for AI agent containers"
+LABEL org.opencontainers.image.source="https://github.com/HomericIntelligence/AchaeanFleet"
+
+ARG BUILD_DATE
+ARG VCS_REF
+ARG VERSION
+LABEL org.opencontainers.image.created=${BUILD_DATE}
+LABEL org.opencontainers.image.revision=${VCS_REF}
+LABEL org.opencontainers.image.version=${VERSION}
+
+# The lifeboat carries no tool pins of its own. The block is present because
+# every base Dockerfile declares one (tests/test_version_pins.py).
+# BEGIN GENERATED TOOL PINS (source: versions.yml)
+# END GENERATED TOOL PINS
+
+# Non-root default. The Hephaestus isolation lane overrides this with an
+# explicit --user at run time, and the base images that build on the lifeboat
+# switch to root to provision their own agent user before dropping back.
+USER nobody
