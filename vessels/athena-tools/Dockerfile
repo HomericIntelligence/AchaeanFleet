@@ -2,7 +2,7 @@
 FROM python:3.14.10-slim-bookworm@sha256:3fe1a0b6c2d6b2ebb572906cdabeca75aeb558c0c17db5ffefbcf8094871c32b AS tools
 
 ARG GIT_VERSION=1:2.39.5-0+deb12u3
-ARG DEBIAN_SNAPSHOT=20261105T000000Z
+ARG DEBIAN_SNAPSHOT=20261209T000000Z
 ARG PIP_VERSION=26.3
 ARG CODEX_VERSION=0.153.4
 ARG CODEX_ARM64_SHA256=439c0dd0d6923f607b4e5cd1e3079c12f0b86f6e5007f07e377d6ad25e2d7bb9
@@ -19,12 +19,14 @@ ARG UV_ARM64_SHA256=9ff6b9d4665edcdd3a88dcc73cd1eb641754deb927f14e8c62ebfde6bf4f
 # carries apt 2.6.2 (CVE-2026-109518) and libssl3 3.0.22-1~deb12u2
 # (CVE-2026-84782), both of which the 3.14.8 base predated.
 #
-# The Debian snapshot advances to 20261105T000000Z for libexpat1 and libbrotli1:
+# The Debian snapshot advances to 20261209T000000Z for libexpat1 and libbrotli1:
 # they are absent from the new base image and arrive as dependencies of the git
 # install below, so their versions are whatever the snapshot's main +
 # bookworm-security suites offer. The security uploads the gate wants
 # (libexpat1 2.5.0-1+deb12u5, libbrotli1 1.0.9-2+deb12u1) are published; the
 # Trivy scan of the built image is the check that the snapshot carries them.
+# The pin advances on the 30-day review cadence enforced by
+# tests/test_athena_tools.py; later snapshots still carry these uploads.
 #
 # eb8ff6c (2026-10-13, Athena #346) added the validator seam this image's
 # workspace preparation depends on: scripts/validate_skills.py honours
