@@ -33,7 +33,7 @@ It is **infrastructure only** — no agent logic, no ProjectAgamemnon modificati
 ## Structure
 
 ```
-bases/          3 base Dockerfiles (node, python, minimal)
+bases/          4 base Dockerfiles (lifeboat root, node, python, minimal)
 vessels/        10 agent vessel Dockerfiles (FROM a base + AI tool)
 compose/        Docker Compose files (claude-only and full mesh)
 nomad/          Nomad job specs (Phase 6)

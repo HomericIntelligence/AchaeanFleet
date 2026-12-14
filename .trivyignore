@@ -212,3 +212,50 @@ CVE-2026-59723
 # Expires: 2027-02-07
 # Reviewer: @mvillmow  PR #TBD (2026-11-09 re-review)
 CVE-2026-78661
+
+# CVE-2026-140118, CVE-2026-140119, CVE-2026-140229, CVE-2026-140230,
+# CVE-2026-140231, CVE-2026-140234, CVE-2026-140235, CVE-2026-140236,
+# CVE-2026-140238, CVE-2026-140239, CVE-2026-140240, CVE-2026-140241,
+# CVE-2026-140242, CVE-2026-140244, CVE-2026-140245, CVE-2026-140246,
+# CVE-2026-140247, CVE-2026-140248, CVE-2026-140249, CVE-2026-140250,
+# CVE-2026-140251, CVE-2026-140252
+# Category: npm
+# Rationale: node-tar 7.5.22 is bundled inside the npm CLI that
+# bases/Dockerfile.{node,python,minimal} install via their npm re-pin step.
+# Upstream fixes exist as tar 7.5.24 (CVE-2026-140242) and the 8.0.x line
+# (CVE-2026-140118, CVE-2026-140240, CVE-2026-140241, CVE-2026-140244, and
+# the remainder of the wave), but no published npm bundles a fixed tar: the
+# npm 11.21.3 and 12.2.3 tarballs (inspected 2026-12-11) both still carry
+# tar 7.5.22, and tar 8.x is outside npm's declared ^7.5.22 range. Replace
+# this block when an npm release bundles tar >= 7.5.24 and a re-scan is
+# clean (the scripts/verify-trivyignore-prune.sh pattern).
+# Exploitability: low — the vulnerable code is node-tar's archive parsing,
+# reached only when npm extracts a package tarball. These images consume the
+# public npm registry over TLS and process no user-supplied archives; the
+# wave is denial-of-service class except CVE-2026-140239 (arbitrary file
+# read/write via improper PAX handling), which likewise requires a
+# maliciously crafted registry tarball.
+# Expires: 2027-03-11
+# Reviewer: @mvillmow  PR #842 (node-tar wave, issue #841)
+CVE-2026-140118
+CVE-2026-140119
+CVE-2026-140229
+CVE-2026-140230
+CVE-2026-140231
+CVE-2026-140234
+CVE-2026-140235
+CVE-2026-140236
+CVE-2026-140238
+CVE-2026-140239
+CVE-2026-140240
+CVE-2026-140241
+CVE-2026-140242
+CVE-2026-140244
+CVE-2026-140245
+CVE-2026-140246
+CVE-2026-140247
+CVE-2026-140248
+CVE-2026-140249
+CVE-2026-140250
+CVE-2026-140251
+CVE-2026-140252

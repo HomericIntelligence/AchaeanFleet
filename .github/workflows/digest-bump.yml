@@ -68,11 +68,13 @@ jobs:
           # image -> the Dockerfiles that pin it. versions.yml records the same
           # digest for each of these images (tests/test_base_image_digests.py
           # enforces the agreement), so both sides move in the same pass.
+          # The Debian digest lives in the lifeboat root; the bases reference
+          # achaean-lifeboat by tag, so the lifeboat is the single consumer.
           declare -A consumers=(
             ["node:26-slim"]="bases/Dockerfile.node bases/Dockerfile.minimal bases/Dockerfile.python"
             ["python:3.14-slim"]="bases/Dockerfile.python"
             ["python:3.12-slim"]="vessels/aider/Dockerfile"
-            ["debian:bookworm-slim"]="bases/Dockerfile.minimal"
+            ["debian:bookworm-slim"]="bases/Dockerfile.lifeboat"
           )
 
           for image in "${!consumers[@]}"; do
@@ -133,6 +135,7 @@ jobs:
             "Automated monthly digest bump for base images." \
             "" \
             "Updates pinned digests in:" \
+            "- bases/Dockerfile.lifeboat" \
             "- bases/Dockerfile.node" \
             "- bases/Dockerfile.python" \
             "- bases/Dockerfile.minimal" \

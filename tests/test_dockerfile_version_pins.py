@@ -222,6 +222,7 @@ def test_binary_installer_has_version_env(rel_path: str, env_var: str) -> None:
 # ---------------------------------------------------------------------------
 
 _EXPECTED_DOCKERFILES = [
+    "bases/Dockerfile.lifeboat",
     "bases/Dockerfile.minimal",
     "bases/Dockerfile.node",
     "bases/Dockerfile.python",

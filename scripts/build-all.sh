@@ -58,6 +58,9 @@ OCI_BUILD_ARGS=(
     --build-arg "VERSION=${VERSION}"
 )
 
+# The lifeboat root is built first; every base FROMs it.
+build_image "achaean-lifeboat:${TAG}" "bases/Dockerfile.lifeboat" "${OCI_BUILD_ARGS[@]}"
+
 build_image "achaean-base-node:${TAG}"    "bases/Dockerfile.node"    "${OCI_BUILD_ARGS[@]}"
 build_image "achaean-base-python:${TAG}"  "bases/Dockerfile.python"  "${OCI_BUILD_ARGS[@]}"
 build_image "achaean-base-minimal:${TAG}" "bases/Dockerfile.minimal" "${OCI_BUILD_ARGS[@]}"
