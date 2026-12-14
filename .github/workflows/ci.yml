@@ -603,8 +603,9 @@ jobs:
 
       # Build the shared lifeboat root first so every base below can FROM it.
       # The lifeboat is a digest-pinned Debian root with no tools; the bases add
-      # their runtime and tooling on top. It is loaded into the daemon (not
-      # pushed) because it is an internal pipeline input, not a published image.
+      # their runtime and tooling on top. This step loads it into the daemon as
+      # an internal pipeline input; the push-lifeboat job publishes the same
+      # image to GHCR for the isolation lane and downstream consumers.
       - name: Build lifeboat image
         uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a  # v7.3.0
         with:
@@ -1619,6 +1620,100 @@ jobs:
           echo "| Field | Value |" >> "$GITHUB_STEP_SUMMARY"
           echo "| --- | --- |" >> "$GITHUB_STEP_SUMMARY"
           echo "| Digest | \`${DIGEST}\` |" >> "$GITHUB_STEP_SUMMARY"
+
+  push-lifeboat:
+    name: Push Lifeboat Root to GHCR
+    runs-on: ubuntu-latest
+    needs: [build-bases]
+    if: |
+      (github.ref == 'refs/heads/main' && github.event_name == 'push') ||
+      github.event.inputs.force_push == 'true'
+    permissions:
+      packages: write
+      contents: read
+    env:
+      REGISTRY: ghcr.io/homericintelligence
+      IMAGE: achaean-lifeboat
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6  # v4.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx (docker driver — shares daemon image store)
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+        with:
+          driver: docker
+
+      - name: Set build metadata
+        id: meta
+        run: |
+          echo "build_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          echo "vcs_ref=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          version=$(git describe --tags --exact-match 2>/dev/null || echo "${GITHUB_SHA::7}")
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Build lifeboat image
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a  # v7.3.0
+        with:
+          context: .
+          file: bases/Dockerfile.lifeboat
+          build-args: |
+            BUILD_DATE=${{ steps.meta.outputs.build_date }}
+            VCS_REF=${{ steps.meta.outputs.vcs_ref }}
+            VERSION=${{ steps.meta.outputs.version }}
+          push: false
+          load: true
+          tags: achaean-lifeboat:latest
+
+      - name: Compute image tags
+        id: tags
+        run: |
+          echo "sha_tag=git-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          echo "date_tag=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Push lifeboat image to GHCR
+        env:
+          SHA_TAG: ${{ steps.tags.outputs.sha_tag }}
+          DATE_TAG: ${{ steps.tags.outputs.date_tag }}
+        run: |
+          set -euo pipefail
+          # GHCR is prone to secondary rate limits when many pushes run in
+          # parallel; retry each tag push with exponential backoff.
+          for tag in latest "${SHA_TAG}" "${DATE_TAG}"; do
+            docker tag "${IMAGE}:latest" "${REGISTRY}/${IMAGE}:${tag}"
+            attempt=1
+            while : ; do
+              if docker push "${REGISTRY}/${IMAGE}:${tag}"; then
+                echo "Pushed ${REGISTRY}/${IMAGE}:${tag}"
+                break
+              fi
+              if [[ $attempt -ge 5 ]]; then
+                echo "ERROR: failed to push ${REGISTRY}/${IMAGE}:${tag} after 5 attempts" >&2
+                exit 1
+              fi
+              delay=$(( 15 * attempt ))
+              echo "Push attempt ${attempt} failed — retrying in ${delay}s (rate-limit backoff)..."
+              sleep "$delay"
+              attempt=$((attempt + 1))
+            done
+          done
+
+      - name: Record lifeboat image digest
+        run: |
+          set -euo pipefail
+          DIGEST=$(docker inspect --format '{{index .RepoDigests 0}}' "${REGISTRY}/${IMAGE}:latest" 2>/dev/null || docker inspect --format '{{.Id}}' "${REGISTRY}/${IMAGE}:latest")
+          echo "## Lifeboat Root: ${IMAGE}" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Field | Value |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| --- | --- |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Digest | \`${DIGEST}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "The isolation lane binds this digest (Hephaestus #3923)." >> "$GITHUB_STEP_SUMMARY"
 
   verify-registry:
     name: Verify GHCR Tags
