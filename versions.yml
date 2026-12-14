@@ -117,6 +117,20 @@ tools:
       - bases/Dockerfile.python
     checksums: null  # installed via npm; integrity enforced by npm registry
 
+  tar:
+    # Not installed globally: this is the copy substituted for the one npm
+    # vendors at /usr/local/lib/node_modules/npm/node_modules/tar. npm 11.21.2
+    # and 12.2.3 (latest) both bundle tar 7.5.22, below the fix floor for
+    # CVE-2026-140118 .. CVE-2026-140252, so the copy is replaced in place.
+    # Floor: 7.5.23. See bases/scripts/patch-npm-tar.sh.
+    version: "7.5.24"
+    source: "https://registry.npmjs.org/tar/-/tar-7.5.24.tgz"
+    used_by:
+      - bases/Dockerfile.minimal
+      - bases/Dockerfile.node
+      - bases/Dockerfile.python
+    checksums: null  # vendored replacement; integrity enforced by npm registry
+
   yarn:
     version: "1.22.22"
     source: "https://registry.npmjs.org/yarn/-/yarn-1.22.22.tgz"
