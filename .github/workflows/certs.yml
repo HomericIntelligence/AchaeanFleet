@@ -39,8 +39,8 @@ jobs:
         run: |
           if [[ -z "$CLIENT_HOSTS" || -z "$DEPLOY_KEY_B64" || -z "$KNOWN_HOSTS_B64" ]]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "::warning::Nomad client secrets are not configured; skipping cert distribution (no clients exist)."
-            echo "::warning::Configure NOMAD_SSH_DEPLOY_KEY, NOMAD_CLIENT_KNOWN_HOSTS, and NOMAD_CLIENT_HOSTS in repo settings to enable it (see tls/README.md)."
+            echo "WARN: Nomad client secrets are not configured; skipping cert distribution (no clients exist)."
+            echo "WARN: Configure NOMAD_SSH_DEPLOY_KEY, NOMAD_CLIENT_KNOWN_HOSTS, and NOMAD_CLIENT_HOSTS in repo settings to enable it (see tls/README.md)."
             {
               echo "## TLS cert distribution skipped"
               echo ""
