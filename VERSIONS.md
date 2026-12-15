@@ -1,9 +1,12 @@
 # AchaeanFleet — Pinned Tool Versions
 
-All agent tool versions are pinned in their respective Dockerfiles for
-reproducible builds. Update the version here and in the Dockerfile together.
+All agent tool versions are pinned for reproducible builds. Base-image pins
+(`bases/Dockerfile.*`) live in `versions.yml` and are written into each
+Dockerfile's generated `ENV <TOOL>_VERSION` block by
+`scripts/render_version_pins.py`; `tests/test_version_pins.py` fails if the two
+drift. Vessel pins are still declared inline in their Dockerfile.
 
-Versions verified: **2026-04-10**
+Versions verified: **2026-11-06**
 
 ---
 
@@ -15,12 +18,17 @@ Versions verified: **2026-04-10**
 | `claude` | `gh` (GitHub CLI) | `v2.89.0` | <https://github.com/cli/cli/releases> |
 | `aider` | `aider-chat` | `0.82.3` | <https://pypi.org/project/aider-chat/> |
 | `ampcode` | `@sourcegraph/amp` | `0.0.1775866026-gd3abf3` | <https://www.npmjs.com/package/@sourcegraph/amp> |
-| `cline` | `cline` | `2.14.0` | <https://www.npmjs.com/package/cline> |
+| `cline` | `cline` | `2.18.0` | <https://www.npmjs.com/package/cline> |
 | `codebuff` | `codebuff` | `1.0.638` | <https://www.npmjs.com/package/codebuff> |
 | `codex` | `@openai/codex` | `0.120.0` | <https://www.npmjs.com/package/@openai/codex> |
 | `goose` | Goose CLI binary | `v1.30.0` | <https://github.com/block/goose/releases> |
 | `opencode` | OpenCode binary | `v1.4.3` | <https://github.com/sst/opencode/releases> |
-| `worker` | `yq` binary | `v4.52.5` | <https://github.com/mikefarah/yq/releases> |
+| `worker` | `yq` binary | `v4.54.2` | <https://github.com/mikefarah/yq/releases> |
+
+Note: `cline` installs into `/opt/cline` instead of globally so that
+`vessels/cline/Dockerfile`'s npm `overrides` block can pin `sharp` above the
+range `ink-picture` declares. See the 2026-11-06 note in `.trivyignore` for the
+advisories that pin clears.
 
 ## Base image tool versions
 
@@ -54,7 +62,9 @@ curl -sL https://api.github.com/repos/<owner>/<repo>/releases/latest \
 
 ## How to bump a version
 
-1. Update the version in the relevant Dockerfile (`vessels/<name>/Dockerfile` or `bases/Dockerfile.<name>`).
-2. Update the table in this file.
-3. Run `python3 -m pytest tests/ -v` — all tests should still pass.
-4. Open a PR with the bump.
+1. Update `tools.<name>.version` in `versions.yml`.
+2. For a base-image tool, run `pixi run python scripts/render_version_pins.py`
+   to rewrite the generated blocks; for a vessel tool, edit that Dockerfile.
+3. Update the table in this file.
+4. Run `python3 -m pytest tests/ -v` — all tests should still pass.
+5. Open a PR with the bump.

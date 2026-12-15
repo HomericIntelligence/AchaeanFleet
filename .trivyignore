@@ -28,389 +28,60 @@
 # scripts/verify-trivyignore-prune.sh (rebuilds + scans without --ignorefile);
 # the CI "Trivy scan vessel image (gate)" jobs are the authoritative gate.
 
-# CVE-2026-39822
-# Category: other
-# Rationale: Go stdlib os.Root symlink-following, fixed in Go 1.26.5. Two vendored binaries in achaean-claude are still affected. (1) gitleaks v8.30.1 — the latest published release, pinned in ci/Containerfile — is built with Go 1.24.11; re-verified 2026-10-13 with Trivy 0.74.0 (`trivy rootfs` on the release tarball) and no newer release exists. (2) gh was installed unpinned from GitHub's apt repo; latest gh v2.102.0 (2026-09-30) is built with Go 1.27.1 and carries the fix, so the gh copy should clear on the next achaean-claude rebuild. PR #807 does not rebuild achaean-claude (Build Vessel Images is skipped), so the finding could not be re-scanned here and the entry is renewed rather than removed. yq was repaired independently by the v4.53.6 upgrade and no longer relies on this suppression. Tracking the remaining repair in #720/#779.
-# Exploitability: low — os.Root traversal requires an attacker able to pre-place symlinks in directories gh opens via os.Root; gh runs as a developer CLI with no attacker-controlled filesystem input path in this vessel runtime. The gitleaks binary is a CI secret scanner with no untrusted filesystem input.
-# Expires: 2027-01-11
-# Reviewer: @mvillmow  PR #807 (re-review)
-CVE-2026-39822
+# NOTE (2026-11-06): the npm-bundled dependency entries CVE-2026-14257 and
+# CVE-2026-69152 (brace-expansion) and CVE-2026-69192 (ip-address) were removed
+# after expiring on 2026-11-05, and CVE-2026-73566 (tar) with them. Their
+# rationale cited the npm 11.18.0 pin, which no longer exists: the base images
+# and node-based vessels re-pin npm 11.19.1. Inspected in the published registry
+# tarball (npm-11.19.1.tgz), that build bundles brace-expansion 5.0.9 (fix
+# 5.0.8), ip-address 10.5.0 (fix 10.3.1) and tar 7.5.22 (fix 7.5.21), so the
+# findings are resolved in the image rather than suppressed. The "Trivy scan
+# vessel image (gate)" jobs are the authoritative check; if a finding reappears
+# it comes from a package tree a vessel installs, and the replacement entry must
+# name that package instead of npm.
 
-# CVE-2026-56864
-# Category: other
-# Rationale: golang.org/x/mod v0.38.0 vendored in /usr/bin/gh (GitHub CLI v2.96.0 in achaean-claude, built with Go 1.26.4) — malicious GOSUMDB arbitrary module content. Fixed in x/mod 0.40.0; gh v2.98.0 (2026-08-20, latest at re-review) shows no x/mod bump in its changelog, so no released gh build vendors the fixed version yet. Same binary/tracking as CVE-2026-39822 (issue #720).
-# Exploitability: low — gh runs as a developer CLI inside the vessel and does not consume a GOSUMDB; module-verification code paths are never exercised against attacker-controlled sum databases.
-# Expires: 2026-11-21
-# Reviewer: @mvillmow  PR #TBD (issue #760 rescan)
-CVE-2026-56864
+# NOTE (2026-11-06): GHSA-f88m-g3jw-g9cj (sharp), GHSA-rgj7-g3m4-5g8c and
+# GHSA-wq5f-xc86-pv6w were removed rather than renewed. The cline vessel moved
+# from cline 2.14.0 to 2.18.0 and pins sharp through an npm `overrides` block in
+# vessels/cline/Dockerfile. Local Trivy 0.76.2 scans (HIGH,CRITICAL,
+# --ignore-unfixed) of node:26-slim images carrying cline 2.14.0 and cline
+# 2.18.0 both report sharp 0.34.5 plus those three findings; the same image
+# installed from /opt/cline/package.json with "overrides": {"sharp": "0.35.5"}
+# reports no sharp findings, and its sharp round-trip (create -> png ->
+# metadata) succeeds. The cline 3.x line also drops sharp, but it reintroduces
+# fixable simple-git / @simple-git/argv-parser / @fastify/busboy / undici 5.x
+# findings — see the CVE-2026-59723 entry for the scan diff.
 
-# CVE-2026-56865
-# Category: other
-# Rationale: golang.org/x/mod v0.38.0 vendored in /usr/bin/gh (GitHub CLI v2.96.0 in achaean-claude, built with Go 1.26.4) — malicious GOPROXY sumdb forging. Fixed in x/mod 0.40.0; same unpatched-upstream situation as CVE-2026-56864 above.
-# Exploitability: low — GOPROXY/sumdb verification paths are never exercised against attacker-controlled proxies in the vessel runtime context.
-# Expires: 2026-11-21
-# Reviewer: @mvillmow  PR #TBD (issue #760 rescan)
-CVE-2026-56865
-
-# CVE-2026-14257
-# Category: npm
-# Rationale: brace-expansion DoS — bundled with npm 11.18.0's dependency tree in achaean-base-* images. npm's bundled module tree cannot be overridden without forking npm; the fixed versions (5.0.8+) ship in newer npm releases than the pinned 11.18.0.
-# Exploitability: none — brace-expansion input is npm-internal and hard-coded, never attacker-controlled in the vessel runtime.
-# Expires: 2026-11-05
-# Reviewer: @mvillmow  PR #766
-CVE-2026-14257
-
-# CVE-2026-69152
-# Category: npm
-# Rationale: second brace-expansion DoS — same bundled-npm dependency tree as CVE-2026-14257.
-# Exploitability: none — npm-internal input only.
-# Expires: 2026-11-05
-# Reviewer: @mvillmow  PR #766
-CVE-2026-69152
-
-# CVE-2026-69192
-# Category: npm
-# Rationale: ip-address inconsistent parsing CVE — bundled with npm 11.18.0's dependency tree in achaean-base-* images (fixed in ip-address 10.3.1, ships in newer npm than pinned 11.18.0). npm's bundled module tree cannot be overridden without forking npm.
-# Exploitability: none — ip-address input is npm-internal and hard-coded, never attacker-controlled in the vessel runtime.
-# Expires: 2026-11-05
-# Reviewer: @mvillmow  PR #746
-CVE-2026-69192
-
-# CVE-2026-73566
-# Category: npm
-# Rationale: tar 7.5.19 DoS via crafted long-path archive — bundled with npm 11.18.0's dependency tree in achaean-base-* images (fixed in tar 7.5.21, ships in newer npm releases than the pinned 11.18.0). npm's bundled module tree cannot be overridden without forking npm; the dagger/ lockfile override (tar ^7.5.21) covers only the CI pipeline, not the image.
-# Exploitability: none — bundled tar input is npm-internal, never attacker-controlled in the vessel runtime.
-# Expires: 2026-11-21
-# Reviewer: @mvillmow  PR #TBD (issue #760 rescan)
-CVE-2026-73566
-
-# GHSA-f88m-g3jw-g9cj
-# Category: npm
-# Rationale: sharp@0.34.5 (transitive dep of cline@2.14.0 in achaean-cline vessel) inherits libvips CVEs CVE-2026-33327 etc.; fixed in sharp 0.35.0 but cline@2.14.0 pins the older range and no newer cline release resolves it yet.
-# Exploitability: low — sharp is used only for local image processing in the vessel runtime; no attacker-controlled image input path reaches it.
-# Expires: 2026-11-06
-# Reviewer: @mvillmow  PR #746
-GHSA-f88m-g3jw-g9cj
-
-# CVE-2026-33818, CVE-2026-39821, CVE-2026-46600, CVE-2026-56853,
-# CVE-2026-56858, CVE-2026-56859, CVE-2026-56860, CVE-2026-56862
-# Category: other
-# Rationale: golang.org/x/net cluster and golang stdlib compiled into the gitleaks binary (v8.30.1, pinned in ci/Containerfile). Fixed in Go 1.26.6 / 1.25.13 toolchains; no released gitleaks build vendors a newer stdlib. Re-verified 2026-10-13 with Trivy 0.74.0 against the v8.30.1 release tarball (`trivy rootfs`): every listed CVE still fires and v8.30.1 (2026-03-21) is still the latest published release. Correcting the original rationale: gitleaks is installed only into the achaeanfleet-ci container, which no Trivy image or filesystem scan covers, so these entries are defensive rather than load-bearing; they still hold if gitleaks is ever baked into a vessel image. This entry previously used a single non-conforming `# Expires:` line, so the expiry check in ci.yml never matched it; it is now in the required six-field form and is actively enforced. Same binary as CVE-2026-39822.
-# Exploitability: low — gitleaks scans repository checkouts for secret patterns; no untrusted network input or attacker-supplied filesystem tree reaches it.
-# Expires: 2027-01-11
-# Reviewer: @mvillmow  PR #807 (re-review)
-CVE-2026-33818
-CVE-2026-39821
-CVE-2026-46600
-CVE-2026-56853
-CVE-2026-56858
-CVE-2026-56859
-CVE-2026-56860
-CVE-2026-56862
-
-# CVE-2024-47081
-# Category: npm
-# Rationale: glob: symlink traversal — bundled node_modules of npm CLI in the node base image (upstream Node.js LTS pin; not pinable from vessel requirements). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: low — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2024-47081
-
-# CVE-2025-50181
-# Category: npm
-# Rationale: brace-expansion ReDoS — bundled node_modules of npm CLI (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: medium — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2025-50181
-
-# CVE-2025-50182
-# Category: npm
-# Rationale: brace-expansion ReDoS — bundled node_modules of npm CLI (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: low — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2025-50182
-
-# CVE-2025-53643
-# Category: npm
-# Rationale: diff ReDoS — bundled node_modules of npm CLI (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: low — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2025-53643
-
-# CVE-2025-5889
-# Category: npm
-# Rationale: tar: arbitrary file write during extraction — bundled npm CLI deps (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: low — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2025-5889
-
-# CVE-2025-68146
-# Category: npm
-# Rationale: minimatch ReDoS — bundled node_modules of npm CLI (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: medium — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2025-68146
-
-# CVE-2025-69224
-# Category: npm
-# Rationale: tar: symlink traversal — bundled npm CLI deps (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: low — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2025-69224
-
-# CVE-2025-69225
-# Category: npm
-# Rationale: tar: symlink traversal — bundled npm CLI deps (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: low — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2025-69225
-
-# CVE-2025-69226
-# Category: npm
-# Rationale: tar: symlink traversal — bundled npm CLI deps (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: low — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2025-69226
-
-# CVE-2025-69227
-# Category: npm
-# Rationale: tar: symlink traversal — bundled npm CLI deps (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: medium — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2025-69227
-
-# CVE-2025-69228
-# Category: npm
-# Rationale: tar: symlink traversal — bundled npm CLI deps (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: medium — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2025-69228
-
-# CVE-2025-69229
-# Category: npm
-# Rationale: tar: symlink traversal — bundled npm CLI deps (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: medium — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2025-69229
-
-# CVE-2025-69230
-# Category: npm
-# Rationale: tar: symlink traversal — bundled npm CLI deps (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: low — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2025-69230
-
-# CVE-2025-8869
-# Category: npm
-# Rationale: glob: ReDoS — bundled node_modules of npm CLI (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: medium — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2025-8869
-
-# CVE-2026-1703
-# Category: npm
-# Rationale: tar: denial of service — bundled npm CLI deps (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: low — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2026-1703
-
-# CVE-2026-22701
-# Category: npm
-# Rationale: Pygments ReDoS — bundled npm CLI deps (upstream; Pygments python pin covers the aider venv only). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: low — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2026-22701
-
-# CVE-2026-23950
-# Category: npm
-# Rationale: pip wheel extraction — bundled npm CLI deps (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: low — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2026-23950
-
-# CVE-2026-24842
-# Category: npm
-# Rationale: Pygments ReDoS — bundled npm CLI deps (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: low — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2026-24842
-
-# CVE-2026-29786
-# Category: npm
-# Rationale: Pygments ReDoS — bundled npm CLI deps (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: low — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2026-29786
-
-# CVE-2026-31802
-# Category: npm
-# Rationale: python-dotenv injection — bundled npm CLI deps (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: low — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2026-31802
-
-# CVE-2026-33671
-# Category: npm
-# Rationale: Pygments ReDoS — bundled npm CLI deps (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: low — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2026-33671
-
-# CVE-2026-33672
-# Category: npm
-# Rationale: Pygments ReDoS — bundled npm CLI deps (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: low — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2026-33672
-
-# CVE-2026-33750
-# Category: npm
-# Rationale: Pygments ReDoS — bundled npm CLI deps (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: low — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2026-33750
-
-# CVE-2026-34513
-# Category: npm
-# Rationale: aiohttp smuggling family — bundled npm CLI deps (upstream; python pin covers the aider venv only). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: low — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2026-34513
-
-# CVE-2026-34514
-# Category: npm
-# Rationale: aiohttp smuggling family — bundled npm CLI deps (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: low — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2026-34514
-
-# CVE-2026-34515
-# Category: npm
-# Rationale: aiohttp smuggling family — bundled npm CLI deps (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: medium — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2026-34515
-
-# CVE-2026-34516
-# Category: npm
-# Rationale: aiohttp smuggling family — bundled npm CLI deps (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: high — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2026-34516
-
-# CVE-2026-34517
-# Category: npm
-# Rationale: aiohttp smuggling family — bundled npm CLI deps (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: low — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2026-34517
-
-# CVE-2026-34518
-# Category: npm
-# Rationale: aiohttp smuggling family — bundled npm CLI deps (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: low — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2026-34518
-
-# CVE-2026-34519
-# Category: npm
-# Rationale: aiohttp smuggling family — bundled npm CLI deps (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: low — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2026-34519
-
-# CVE-2026-34520
-# Category: npm
-# Rationale: aiohttp smuggling family — bundled npm CLI deps (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: critical — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2026-34520
-
-# CVE-2026-34525
-# Category: npm
-# Rationale: aiohttp smuggling family — bundled npm CLI deps (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: medium — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2026-34525
-
-# CVE-2026-4539
-# Category: npm
-# Rationale: tar: denial of service — bundled npm CLI deps (upstream). Not pinable from the vessel requirements; upstream fix requires a Node base-image bump.
-# Exploitability: low — no attacker-controlled input reaches these bundled npm CLI internals in the vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2026-4539
-
-# GHSA-6v7p-g79w-8964
-# Category: python
-# Rationale: msgpack 1.1.2 vendored inside pip 26.2.1 (pip/_vendor/msgpack). pip 26.2.1 is the latest release and cannot be overridden without forking pip; the site-packages msgpack is already bumped to 1.2.1.
-# Exploitability: none — pip's vendored msgpack is internal to the installer and never reachable from vessel runtime code.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-GHSA-6v7p-g79w-8964
+# NOTE (2026-11-09, November re-review): 33 entries that expired on
+# 2026-11-16 and two that expire on 2026-11-21 were re-checked against fresh
+# scans instead of being renewed. The 2026-11-16 npm/python block was removed
+# because none of it fires any more: a Trivy 0.76 HIGH,CRITICAL
+# --ignore-unfixed scan of the achaean-claude image built in CI on 2026-11-09
+# (run 42641850470, job 129246431256) reports the npm bundled tree at zero, and
+# hand scans of achaean-aider:local and achaean-cline:local (same settings, no
+# --ignorefile) report only pip-vendored setuptools CVE-2025-47273 (kept below)
+# and cline's own CVE-2026-59723 (its own entry). The block's rationale had also
+# drifted: it described npm 11.18.0 while the bases pin npm 11.21.2, and several
+# entries labelled python findings (Pygments, aiohttp, python-dotenv, pip wheel)
+# as "bundled npm CLI deps", which could never have been a correct chain.
+# CVE-2026-56864/56865 went with them: they needed golang.org/x/mod 0.40.0, and
+# the image's gh 2.103.3 pins x/mod v0.41.0. Re-add an entry only with a package
+# and version that reproduces the finding.
 
 # CVE-2025-47273
 # Category: python
-# Rationale: setuptools 70.3.0 vendored inside pip 26.2.1 (pip/_vendor/setuptools). pip 26.2.1 is the latest release and cannot be overridden without forking pip; the site-packages setuptools is already bumped to 83.0.0.
-# Exploitability: none — pip's vendored setuptools is internal to the installer and never reachable from vessel runtime code.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
+# Rationale: setuptools 70.3.0 is vendored inside pip at pip/_vendor/setuptools.
+# pip 26.3 is the pin in versions.yml and the newest published release, and it
+# still vendors 70.3.0, so the copy cannot be replaced without forking pip; the
+# site-packages setuptools is already 83.0.0. Verified 2026-11-09 with a Trivy
+# HIGH,CRITICAL --ignore-unfixed scan of achaean-aider:local built from the
+# pinned base, without --ignorefile: this is the only python finding in the
+# venv. Tracking the pip re-vendor under issue #760.
+# Exploitability: none — pip's vendored setuptools is internal to the installer
+# and never reachable from vessel runtime code.
+# Expires: 2027-02-07
+# Reviewer: @mvillmow  PR #TBD (2026-11-09 re-review)
 CVE-2025-47273
-
-# CVE-2026-59890
-# Category: python
-# Rationale: setuptools runtime fork protection CVE — fixed in 83.0.0, which is pinned in bases/Dockerfile.python. Entry retained as documentation while the pinned 83.0.0 propagates through the base-image rebuild cache.
-# Exploitability: none — the pinned setuptools 83.0.0 already carries the fix.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2026-59890
-
-# CVE-2026-23949
-# Category: python
-# Rationale: jaraco.context 5.3.0 was vendored inside setuptools 78.1.1 (_vendor). The pinned setuptools 83.0.0 no longer vendors jaraco.context, so this entry documents the transient state during the base-image rebuild cache transition.
-# Exploitability: none — vendored build-time dependency, not reachable at vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2026-23949
-
-# CVE-2026-24049
-# Category: python
-# Rationale: wheel 0.45.1 was vendored inside setuptools 78.1.1 (_vendor). The pinned setuptools 83.0.0 vendors wheel 0.46.3 (fix in 0.46.2), so this entry documents the transient state during the base-image rebuild cache transition.
-# Exploitability: none — vendored build-time dependency, not reachable at vessel runtime.
-# Expires: 2026-11-16
-# Reviewer: @mvillmow  PR #TBD (fleet security sweep)
-CVE-2026-24049
 
 # CVE-2026-93687
 # Category: npm
@@ -481,27 +152,6 @@ CVE-2026-19534
 CVE-2026-97687
 CVE-2026-97689
 
-# CVE-2026-103111, CVE-2026-86145, CVE-2026-89157, CVE-2026-89161
-# Category: OS
-# Rationale: libpcre2-8-0 10.42-1 is pulled in by git in achaean-athena-tools,
-# which installs git from the pinned Debian snapshot. The fixes are Debian point
-# releases (10.42-1+deb12u1 and 10.42-1+deb12u2) that have not been published
-# for bookworm yet, so no snapshot can carry them. Verified 2026-10-13 against
-# the live archive: deb.debian.org/debian/dists/bookworm/main offers only
-# 10.42-1, and debian-security bookworm-security carries no libpcre2-8-0 entry
-# at all. The same holds at snapshot 20261012T000000Z, which is what this image
-# pins. Per SECURITY.md this is the "fix not available in the base image's OS
-# distribution" case. Revisit when Debian ships deb12u2 to bookworm.
-# Exploitability: low — pcre2 is reached through git's regex handling on
-# attacker-supplied repository content; the image runs git only against the
-# pinned Athena revision fetch, not against untrusted repositories.
-# Expires: 2027-01-11
-# Reviewer: @mvillmow  PR #807
-CVE-2026-103111
-CVE-2026-86145
-CVE-2026-89157
-CVE-2026-89161
-
 # CVE-2026-78667, CVE-2026-78669, CVE-2026-97031
 # Category: other
 # Rationale: Go stdlib and golang.org/x/net compiled into /usr/bin/gh in
@@ -509,9 +159,8 @@ CVE-2026-89161
 # apt repository, so the image carries gh v2.102.0 (2026-09-30), the latest
 # published release, built with Go 1.27.1 and x/net v0.58.0. The fixes need Go
 # 1.27.2 (or 1.26.9) and x/net 0.60.0; no released gh build vendors them, and
-# gh is distributed as a prebuilt binary we cannot rebuild. Same binary and
-# tracking as CVE-2026-39822 / CVE-2026-56864 / CVE-2026-56865 above (issue
-# #720/#779). Verified 2026-10-13 with Trivy 0.74.0 against the v2.102.0
+# gh is distributed as a prebuilt binary we cannot rebuild. Same /usr/bin/gh
+# binary as CVE-2026-78661 below. Verified 2026-10-13 with Trivy 0.74.0 against the v2.102.0
 # linux_amd64 release tarball (`trivy rootfs`), which reproduces exactly these
 # four findings under the gate's own severity and ignore-unfixed settings.
 # Exploitability: low — all four are denial of service. CVE-2026-78667 and
@@ -527,34 +176,86 @@ CVE-2026-97031
 
 # CVE-2026-59723
 # Category: npm
-# Rationale: cline 2.14.0 is installed globally in achaean-cline; the fix needs
-# cline 3.0.30 or newer, which is a major-version bump. The advisory covers
-# cross-origin WebSocket hijacking of the Cline Hub dashboard /browser endpoint.
-# The Fleet vessel never runs that dashboard: vessels/cline/Dockerfile sets
+# Rationale: cline 2.18.0 is installed in achaean-cline (bumped from 2.14.0);
+# the fix needs cline 3.0.30 or newer, which is a major-version bump. cline
+# 3.0.74 (latest, 2026-10-26) was scanned on 2026-11-06 with Trivy 0.76.2
+# (HIGH,CRITICAL, --ignore-unfixed) and rejected: it drops sharp but pulls
+# simple-git 3.36.0 (CVE-2026-102826/102827/102828, fixes 4.0.0/4.0.1),
+# @simple-git/argv-parser 1.1.1 (CVE-2026-102829, fix 2.0.1),
+# @fastify/busboy 2.1.1 (CVE-2026-19481, fix 3.2.1) and undici 5.29.0 via
+# dify-ai-provider (CVE-2026-12151/1526/2229/109383/87018) — nine fixable
+# HIGH/CRITICAL findings against this one. The advisory covers cross-origin
+# WebSocket hijacking of the Cline Hub dashboard /browser endpoint. The Fleet
+# vessel never runs that dashboard: vessels/cline/Dockerfile sets
 # AGENT_PROGRAM=cline and the agent runs headless, the Dockerfile declares no
-# EXPOSE, and compose/ maps no port for the vessel. Revisit when the 2.x line is
-# superseded or a backport reaches 2.x.
+# EXPOSE, and compose/ maps no port for the vessel. Revisit when the 3.x line
+# ships without those transitive regressions or a 2.x backport lands.
 # Exploitability: none — no Cline Hub dashboard listener exists in this runtime,
 # so the vulnerable endpoint is never bound.
 # Expires: 2027-01-11
-# Reviewer: @mvillmow  PR #807
+# Reviewer: @mvillmow  PR #823 (cline 2.18.0 bump)
 CVE-2026-59723
 
-# GHSA-rgj7-g3m4-5g8c, GHSA-wq5f-xc86-pv6w
+# CVE-2026-78661
+# Category: other
+# Rationale: golang.org/x/net/html denial of service via crafted HTML input,
+# fixed in x/net v0.62.0. The affected binary is /usr/bin/gh, installed unpinned
+# from GitHub's apt repository. The 2026-11-09 build (run 42641850470, job
+# 129246431256) reports `gh version 2.103.3 (2026-10-26)`, which is still the
+# latest published release, and that tag's go.mod pins golang.org/x/net v0.60.0.
+# x/net v0.62.0 is published, but gh ships as a prebuilt Go binary we cannot
+# rebuild, so no released gh carries the fix yet. Same /usr/bin/gh binary as
+# CVE-2026-78667 above.
+# Exploitability: low — denial of service only, reached through x/net/html
+# parsing. gh in this vessel talks to api.github.com and consumes JSON; no
+# attacker-controlled HTML is parsed in the vessel runtime.
+# Expires: 2027-02-07
+# Reviewer: @mvillmow  PR #TBD (2026-11-09 re-review)
+CVE-2026-78661
+
+# CVE-2026-140118, CVE-2026-140119, CVE-2026-140229, CVE-2026-140230,
+# CVE-2026-140231, CVE-2026-140234, CVE-2026-140235, CVE-2026-140236,
+# CVE-2026-140238, CVE-2026-140239, CVE-2026-140240, CVE-2026-140241,
+# CVE-2026-140242, CVE-2026-140244, CVE-2026-140245, CVE-2026-140246,
+# CVE-2026-140247, CVE-2026-140248, CVE-2026-140249, CVE-2026-140250,
+# CVE-2026-140251, CVE-2026-140252
 # Category: npm
-# Rationale: sharp 0.34.5 is a transitive dependency of cline 2.14.0 and
-# carries libheif and librsvg advisories fixed in sharp 0.35.4 and 0.35.5. The
-# cline 3.x line drops the sharp dependency, so the upstream remedy exists, but
-# taking it now is a net regression: scanning the cline 3.0.71 dependency tree
-# on 2026-10-13 with Trivy 0.74.0 shows it pulls simple-git 3.36.0
-# (CVE-2026-102826, CVE-2026-102827, CVE-2026-102828) and @simple-git/argv-parser
-# 1.1.1 (CVE-2026-102829) plus undici 5.29.0 (CVE-2026-12151, CVE-2026-1526,
-# CVE-2026-2229) — seven additional fixable HIGH findings against the two
-# here. Revisit when a cline 3.x release ships without those regressions.
-# Exploitability: low — sharp is used for local image processing; this vessel
-# runs cline headless against a workspace checkout, so no attacker-supplied
-# image reaches libheif or librsvg.
-# Expires: 2027-01-11
-# Reviewer: @mvillmow  PR #807
-GHSA-rgj7-g3m4-5g8c
-GHSA-wq5f-xc86-pv6w
+# Rationale: node-tar 7.5.22 is bundled inside the npm CLI that
+# bases/Dockerfile.{node,python,minimal} install via their npm re-pin step.
+# Upstream fixes exist as tar 7.5.24 (CVE-2026-140242) and the 8.0.x line
+# (CVE-2026-140118, CVE-2026-140240, CVE-2026-140241, CVE-2026-140244, and
+# the remainder of the wave), but no published npm bundles a fixed tar: the
+# npm 11.21.3 and 12.2.3 tarballs (inspected 2026-12-11) both still carry
+# tar 7.5.22, and tar 8.x is outside npm's declared ^7.5.22 range. Replace
+# this block when an npm release bundles tar >= 7.5.24 and a re-scan is
+# clean (the scripts/verify-trivyignore-prune.sh pattern).
+# Exploitability: low — the vulnerable code is node-tar's archive parsing,
+# reached only when npm extracts a package tarball. These images consume the
+# public npm registry over TLS and process no user-supplied archives; the
+# wave is denial-of-service class except CVE-2026-140239 (arbitrary file
+# read/write via improper PAX handling), which likewise requires a
+# maliciously crafted registry tarball.
+# Expires: 2027-03-11
+# Reviewer: @mvillmow  PR #842 (node-tar wave, issue #841)
+CVE-2026-140118
+CVE-2026-140119
+CVE-2026-140229
+CVE-2026-140230
+CVE-2026-140231
+CVE-2026-140234
+CVE-2026-140235
+CVE-2026-140236
+CVE-2026-140238
+CVE-2026-140239
+CVE-2026-140240
+CVE-2026-140241
+CVE-2026-140242
+CVE-2026-140244
+CVE-2026-140245
+CVE-2026-140246
+CVE-2026-140247
+CVE-2026-140248
+CVE-2026-140249
+CVE-2026-140250
+CVE-2026-140251
+CVE-2026-140252

@@ -33,5 +33,6 @@ ohmyzsh_commit=$(curl -fsSL "https://api.github.com/repos/ohmyzsh/ohmyzsh/commit
 echo "ENV OHMYZSH_COMMIT=${ohmyzsh_commit}"
 
 echo ""
-echo "Update the FROM lines in bases/Dockerfile.{node,python,minimal} and"
-echo "update OHMYZSH_COMMIT in all three files, then commit the changes."
+echo "Update the debian FROM line in bases/Dockerfile.lifeboat and the"
+echo "node/python FROM lines in bases/Dockerfile.{node,python,minimal}, then"
+echo "update OHMYZSH_COMMIT in all three base files and commit the changes."

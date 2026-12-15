@@ -1,8 +1,10 @@
 # AchaeanFleet — Centralized Tool Versions Manifest
 #
 # Single source of truth for all pinned tool versions and checksums across
-# base images and vessel Dockerfiles.  When upgrading a tool, update this
-# file and mirror the change into the relevant Dockerfile(s).
+# base images and vessel Dockerfiles.  Base-image pins are not hand-copied:
+# scripts/render_version_pins.py writes them into the generated ENV block of
+# each base Dockerfile (tests/test_version_pins.py fails when they drift).
+# Vessel Dockerfiles still declare their own ENV <TOOL>_VERSION line.
 #
 # SHA256 checksums are provided where available (i.e. where the Dockerfile
 # already verifies them at build time).  For tools without checksum
@@ -11,9 +13,10 @@
 # Standalone tool image. These pins do not change existing agent vessels.
 athena_tools:
   platform: "linux/arm64"
-  python_image: "python:3.14.8-slim-bookworm@sha256:48b13b003dda20b16f9442b8475aa05fe21bf6579a8c881db92ffb4d8fd20f83"
-  debian_snapshot: "20261012T000000Z"
+  python_image: "python:3.14.10-slim-bookworm@sha256:3fe1a0b6c2d6b2ebb572906cdabeca75aeb558c0c17db5ffefbcf8094871c32b"
+  debian_snapshot: "20261209T000000Z"
   git: "1:2.39.5-0+deb12u3"
+  pip: "26.3"
   codex: "0.153.4"
   codex_arm64_sha256: "439c0dd0d6923f607b4e5cd1e3079c12f0b86f6e5007f07e377d6ad25e2d7bb9"
   just: "1.51.0"
@@ -21,31 +24,45 @@ athena_tools:
   uv: "0.12.10"
   uv_arm64_sha256: "9ff6b9d4665edcdd3a88dcc73cd1eb641754deb927f14e8c62ebfde6bf4f5f5e"
   uv_amd64_sha256: "173d95a0c32d18c896c46ba6fafbf3cf9c14ab74b033f81b76c883ef492a976b"
-  athena_revision: "eb8ff6c07813019581bb6a747ff7f3265f50b5f3"
-  lock_sha256: "44af437c6c9a05f9a24d2fc062ce6e39996975193fda355d0ad082a343b65c40"
-  project_sha256: "cf9bd202b019ed41223330dfc66cdea05ab7794bcd118764c5fb813d244dd1b8"
-  python_sha256: "5abd4dc1efa09469b88916c8e4e027a8c266a9b6d06f43ac9da3e30cd00b4ab5"
+  athena_revision: "40c0d98df8ea1ff54360f1d1966d67b5e214c0c5"
+  lock_sha256: "27230f4781f617149a03a7f5de39ff8535e3dd7350bf033cfe1fd8ec002c24e7"
+  project_sha256: "ff8b147f1f9719627d4b6b0ce26c5324bbd3cde6748ecb0fdeafbdc883d19195"
+  python_sha256: "4f4c88910b6d485ae689143880e5e81b595a48a51ecb391b2f14feaec106d180"
 
 # ---------------------------------------------------------------------------
 # Base image digests (updated weekly by .github/workflows/digest-bump.yml)
 # ---------------------------------------------------------------------------
+#
+# Each entry records the tag and digest that the `used_by` Dockerfiles actually
+# pin. tests/test_base_image_digests.py fails when a Dockerfile's FROM line and
+# this block disagree, and the monthly digest-bump workflow rewrites both sides
+# in one pass. `base_images` is the only place these digests are recorded: an
+# entry whose `used_by` list omits a consumer cannot be kept in sync.
 base_images:
   node:
-    tag: "25-slim"
-    digest: "sha256:67134eb99e14d566f2882a38a374b8351ea474656487dbb1e0c79e4064cc1725"
+    tag: "26-slim"
+    digest: "sha256:14bf3eac4bf209d906d3c41256597d3ab1f926b2e93a79e9bdfe1efd32454239"
     used_by:
       - bases/Dockerfile.node
       - bases/Dockerfile.minimal
+      - bases/Dockerfile.python
   python:
     tag: "3.14-slim"
-    digest: "sha256:7a500125bc50693f2214e842a621440a1b1b9cbb2188f74ab045d29ed2ea5856"
+    digest: "sha256:656d12e70054d5fda18a045e2494c96701e9792dd1445f95b3d038df954f57e9"
     used_by:
       - bases/Dockerfile.python
+  python312:
+    # Copy-only source stage in the aider vessel: aider-chat requires
+    # >=3.10,<3.13, so that vessel carries its own interpreter.
+    tag: "3.12-slim"
+    digest: "sha256:876416ecde9aca2bcc90e1fb0c7a9500bbf749f5788b70f82d4c5a5c2357f8b4"
+    used_by:
+      - vessels/aider/Dockerfile
   debian:
     tag: "bookworm-slim"
     digest: "sha256:67b30a61dc87758f0caf819646104f29ecbda97d920aaf5edc834128ac8493d3"
     used_by:
-      - bases/Dockerfile.minimal
+      - bases/Dockerfile.lifeboat
 
 # ---------------------------------------------------------------------------
 # Vessel tool versions
@@ -79,38 +96,80 @@ tools:
         sha256: "4cbf32f4c31da7dae14712b65aadbce6acfa1a7a85bee986a2ce4eaaed4eb5c8"
 
   yq:
-    version: "v4.53.6"
-    source: "https://github.com/mikefarah/yq/releases/tag/v4.53.6"
+    version: "v4.54.2"
+    source: "https://github.com/mikefarah/yq/releases/tag/v4.54.2"
     used_by:
       - vessels/worker/Dockerfile
     checksums:
       amd64:
         asset: "yq_linux_amd64"
-        sha256: "c5f056448f973ae7d39b5401949648a78f2dc1947d6a8eb65be60d5c504b9385"
+        sha256: "44c7759059b4910827a0059a2757b22001e59360cdecdb2ef8dedc4b6c7e9f32"
       arm64:
         asset: "yq_linux_arm64"
-        sha256: "88a1016bc1d657375a35864e4f44b6f333df8ff97b559f51bba0adcb2169df09"
+        sha256: "bd44211dcd29a5f0eb701d4b7eb5ccd0cfff3bd3966cb4f7f9bd5b13701d997e"
 
   npm:
-    version: "11.19.1"
-    source: "https://registry.npmjs.org/npm/-/npm-11.19.1.tgz"
+    version: "11.21.2"
+    source: "https://registry.npmjs.org/npm/-/npm-11.21.2.tgz"
     used_by:
       - bases/Dockerfile.minimal
       - bases/Dockerfile.node
       - bases/Dockerfile.python
     checksums: null  # installed via npm; integrity enforced by npm registry
 
+  tar:
+    # Not installed globally: this is the copy substituted for the one npm
+    # vendors at /usr/local/lib/node_modules/npm/node_modules/tar. npm 11.21.2
+    # and 12.2.3 (latest) both bundle tar 7.5.22, below the fix floor for
+    # CVE-2026-140118 .. CVE-2026-140252, so the copy is replaced in place.
+    # Floor: 7.5.23. See bases/scripts/patch-npm-tar.sh.
+    version: "7.5.24"
+    source: "https://registry.npmjs.org/tar/-/tar-7.5.24.tgz"
+    used_by:
+      - bases/Dockerfile.minimal
+      - bases/Dockerfile.node
+      - bases/Dockerfile.python
+    checksums: null  # vendored replacement; integrity enforced by npm registry
+
   yarn:
     version: "1.22.22"
     source: "https://registry.npmjs.org/yarn/-/yarn-1.22.22.tgz"
     used_by:
       - bases/Dockerfile.minimal
-      - bases/Dockerfile.node
+      - bases/Dockerfile.python
     checksums: null  # installed via npm; integrity enforced by npm registry
 
+  pip:
+    version: "26.3"
+    source: "https://pypi.org/project/pip/26.3/"
+    used_by:
+      - bases/Dockerfile.python
+    checksums: null  # installed via pip; integrity enforced by PyPI
+
+  certifi:
+    version: "2026.10.18"
+    source: "https://pypi.org/project/certifi/2026.10.18/"
+    used_by:
+      - bases/Dockerfile.python
+    checksums: null  # pure-python wheel; integrity enforced by PyPI
+
+  msgpack:
+    version: "1.2.3"
+    source: "https://pypi.org/project/msgpack/1.2.3/"
+    used_by:
+      - bases/Dockerfile.python
+    checksums: null  # cp314 manylinux wheels published; integrity enforced by PyPI
+
+  setuptools:
+    version: "83.0.0"
+    source: "https://pypi.org/project/setuptools/83.0.0/"
+    used_by:
+      - bases/Dockerfile.python
+    checksums: null  # installed via pip; integrity enforced by PyPI
+
   aider-chat:
-    version: "0.82.3"
-    source: "https://pypi.org/project/aider-chat/0.82.3/"
+    version: "0.86.2"
+    source: "https://pypi.org/project/aider-chat/0.86.2/"
     used_by:
       - vessels/aider/Dockerfile
     checksums: null  # installed via pip; integrity enforced by PyPI

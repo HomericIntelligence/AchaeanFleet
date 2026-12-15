@@ -1,12 +1,15 @@
 # AchaeanFleet Base Image: Minimal (Debian)
 #
-# Provides: debian:bookworm-slim + Node.js 20 + tmux + zsh + git
+# Provides: achaean-lifeboat + Node.js 20 + tmux + zsh + git
 # Binary-based agent vessels (Goose, OpenCode, Worker) FROM this.
+# Builds on the shared lifeboat root so every ship carries a lifeboat.
 
 # Node.js 20 source stage — binary copied into runtime, no external scripts
-FROM node:26-slim@sha256:4ebb5ace66f15a24c14c492e01a8beeed4fddf970a856109f5126e703e5fe503 AS node-source
+FROM node:26-slim@sha256:14bf3eac4bf209d906d3c41256597d3ab1f926b2e93a79e9bdfe1efd32454239 AS node-source
 
-FROM debian:bookworm-slim@sha256:67b30a61dc87758f0caf819646104f29ecbda97d920aaf5edc834128ac8493d3
+# Internal base: built in this pipeline from a digest-pinned Debian root, so it
+# is referenced by tag rather than pinned to an external digest here.
+FROM achaean-lifeboat:latest
 
 LABEL org.opencontainers.image.title="achaean-base-minimal"
 LABEL org.opencontainers.image.description="AchaeanFleet minimal Debian base image for AI agent containers"
@@ -20,6 +23,10 @@ LABEL org.opencontainers.image.created=${BUILD_DATE}
 LABEL org.opencontainers.image.revision=${VCS_REF}
 LABEL org.opencontainers.image.version=${VERSION}
 LABEL git-sha=${GIT_SHA}
+
+# The lifeboat root defaults to a non-root user. Switch to root for the
+# package install and user provisioning below; the image ends as agent.
+USER root
 
 # Install system dependencies and apply security patches.
 # `apt-get upgrade` is required because upstream slim base images may lag
@@ -48,19 +55,31 @@ RUN ln -sf ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm && \
     chmod +x /usr/local/lib/node_modules/npm/bin/npm-cli.js \
              /usr/local/lib/node_modules/npm/bin/npx-cli.js
 
-# Re-pin npm to 11.19.1. This is a strict upgrade over the 11.19.0 bundled in
-# node:26-slim and over the previously pinned 11.18.0, and it is required
-# because npm's bundled `tar` is a trivy-gated dependency:
-#   - picomatch>=4.0.4  (CVE-2026-33671 fix)  -> 11.18.0+ and still 4.0.4 here
-#   - sigstore>=4.1.1   (CVE-2026-48815 fix)  -> 11.18.0+ and still 4.1.1 here
-#   - tar>=7.5.21       (CVE-2026-73566 fix)  -> only 11.19.1+ (bundles ^7.5.22)
-# npm 11.18.0/11.19.0 both declare `tar: ^7.5.19`, which resolves to the
-# vulnerable 7.5.19 and fails the trivy gate. Verified: npm 11.19.1 bundles
-# tar 7.5.22 with picomatch 4.0.4 and sigstore 4.1.1 unchanged.
-RUN npm install -g npm@11.19.1
+# BEGIN GENERATED TOOL PINS (source: versions.yml)
+ENV NPM_VERSION=11.21.2
+ENV TAR_VERSION=7.5.24
+ENV YARN_VERSION=1.22.22
+# END GENERATED TOOL PINS
+
+# npm is re-pinned above the copy bundled in the digest-pinned node base,
+# because npm's bundled dependencies are themselves trivy-gated. The version is
+# in the generated block above; the floor is set by these advisories:
+#   picomatch >= 4.0.4   CVE-2026-33671
+#   sigstore >= 4.1.1    CVE-2026-48815
+#   tar >= 7.5.21        CVE-2026-73566
+#   undici >= 6.29.1     CVE-2026-109383 / CVE-2026-109869 / CVE-2026-87018
+# npm 11.19.x ships undici 6.28.0, which fails the base-image trivy gate.
+RUN npm install -g npm@${NPM_VERSION}
+
+# npm 11.21.2 and 12.2.3 (latest) both vendor tar 7.5.22, which is below the
+# fix floor for CVE-2026-140118 .. CVE-2026-140252 — bumping NPM_VERSION cannot
+# clear it. The copy is swapped for ${TAR_VERSION} (same 7.x line) in place, and
+# the script fails the build if any copy is left behind or npm's tar path breaks.
+COPY bases/scripts/patch-npm-tar.sh /tmp/patch-npm-tar.sh
+RUN bash /tmp/patch-npm-tar.sh "${TAR_VERSION}" && rm /tmp/patch-npm-tar.sh
 
 # Install Yarn
-RUN npm install -g yarn@1.22.22
+RUN npm install -g yarn@${YARN_VERSION}
 
 # Create non-root user
 ARG USER_ID=1000

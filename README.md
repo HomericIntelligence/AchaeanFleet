@@ -22,10 +22,11 @@ gates. It does not add a Compose agent service or an orchestration authority.
                         ┌─────────────────────────────────────────┐
                         │            AchaeanFleet images           │
                         │                                          │
-  bases/                │  achaean-base-node    (Node 20 + tmux)   │
-  ├─ Dockerfile.node    │  achaean-base-python  (Python 3.12)      │
-  ├─ Dockerfile.python  │  achaean-base-minimal (Alpine + tmux)    │
-  └─ Dockerfile.minimal │                                          │
+  bases/                │  achaean-lifeboat     (Debian root)      │
+  ├─ Dockerfile.lifeboat│   (node + minimal build on it)           │
+  ├─ Dockerfile.node    │  achaean-base-node    (Node 26 + tmux)   │
+  ├─ Dockerfile.python  │  achaean-base-python  (Python 3.14)      │
+  └─ Dockerfile.minimal │  achaean-base-minimal (Debian + tmux)    │
                         │  vessels (each FROM a base):             │
   vessels/              │  achaean-claude    achaean-codex          │
   ├─ claude/            │  achaean-aider     achaean-goose          │
@@ -100,6 +101,45 @@ just build-vessel aider
 just test
 just push   # set REGISTRY=ghcr.io/homericintelligence or override in .env
 ```
+
+### Telemachy CI image
+
+Telemachy's required checks run in
+`ghcr.io/homericintelligence/achaean-telemachy-ci`. This repository owns the
+recipe (`ci/telemachy/`), including its own audited npm tool closure, and
+publishes the image from
+`.github/workflows/telemachy-ci.yml` on every change under `ci/telemachy/` and
+on manual dispatch. Telemachy pulls the `:ci` alias and does not build the
+image itself.
+
+The image is a **private** package: organization policy forbids public
+container packages, so no workflow and no operator can make it anonymously
+readable. Access is owned by CI instead. Telemachy stores a classic personal
+access token with `read:packages` as the `GHCR_TOKEN` secret and supplies it to
+every job that pulls the image; this repository stores the same credential as
+`TELEMACHY_GHCR_TOKEN`.
+
+Every publish ends with `ci/telemachy/publish_check.py`, which mints a GHCR
+pull token from the `TELEMACHY_GHCR_TOKEN` credential and resolves `:ci` and
+`:git-<sha>` with it. An image that only the publishing repository can read
+therefore fails the publish instead of failing Telemachy's required checks.
+
+### Granting repositories access
+
+Every repository that consumes a fleet image needs the credential. Store it
+once at organization scope so new repositories inherit it without setup:
+
+```bash
+export GHCR_TOKEN=<classic PAT with read:packages>
+scripts/set-ghcr-token.sh --dry-run
+scripts/set-ghcr-token.sh
+```
+
+The script mints a real pull token before it writes anything, so a token
+without `read:packages` fails before it reaches a secret. `--per-repo` writes
+repository secrets with the GitHub CLI when organization admin rights are not
+available, `--secret-name` matches a repository that uses a different name, and
+`--verify` names the image the check resolves.
 
 ## Environment variables
 

@@ -1,0 +1,106 @@
+name: Telemachy CI Image
+
+# AchaeanFleet owns the Telemachy CI image so Telemachy's required checks pull
+# a single immutable artifact instead of rebuilding it in every job.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ci/telemachy/**'
+      - '.github/workflows/telemachy-ci.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: telemachy-ci-image
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io/homericintelligence
+  IMAGE: achaean-telemachy-ci
+
+jobs:
+  publish:
+    name: Build and push achaean-telemachy-ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+
+      - name: Compute tags
+        id: tags
+        run: |
+          set -euo pipefail
+          echo "sha_tag=git-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          echo "date_tag=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push Telemachy CI image
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
+        with:
+          context: ci/telemachy
+          file: ci/telemachy/Containerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE }}:latest
+            ${{ env.REGISTRY }}/${{ env.IMAGE }}:ci
+            ${{ env.REGISTRY }}/${{ env.IMAGE }}:${{ steps.tags.outputs.sha_tag }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE }}:${{ steps.tags.outputs.date_tag }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/HomericIntelligence/AchaeanFleet
+            org.opencontainers.image.revision=${{ github.sha }}
+
+      - name: Verify published tags
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          SHA_TAG: ${{ steps.tags.outputs.sha_tag }}
+          DATE_TAG: ${{ steps.tags.outputs.date_tag }}
+        run: |
+          set -euo pipefail
+          if [[ ! "${DIGEST}" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+            echo "ERROR: build-push-action returned invalid digest: ${DIGEST}" >&2
+            exit 1
+          fi
+          echo "## Telemachy CI image" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Tag | Digest |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| --- | --- |" >> "$GITHUB_STEP_SUMMARY"
+          for tag in latest ci "${SHA_TAG}" "${DATE_TAG}"; do
+            ref="${REGISTRY}/${IMAGE}:${tag}"
+            docker buildx imagetools inspect "${ref}" >/dev/null
+            echo "| \`${tag}\` | \`${DIGEST}\` |" >> "$GITHUB_STEP_SUMMARY"
+          done
+          echo "::notice title=Telemachy CI image::${REGISTRY}/${IMAGE}:ci -> ${DIGEST}"
+
+      # Organization policy forbids public container packages, so the image
+      # stays private and Telemachy's required jobs pull it with a credential.
+      # An authenticated inspect by this workflow proves nothing about that
+      # credential, so the publish only completes once Telemachy's own token can
+      # resolve every consumed tag.
+      - name: Assert the consumer credential can pull the published image
+        env:
+          GHCR_PULL_TOKEN: ${{ secrets.TELEMACHY_GHCR_TOKEN }}
+          # The workflow token cannot read organization package metadata; the
+          # report is informational and must never gate the publish.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA_TAG: ${{ steps.tags.outputs.sha_tag }}
+        run: |
+          set -euo pipefail
+          python3 ci/telemachy/publish_check.py \
+            --owner "${GITHUB_REPOSITORY_OWNER}" \
+            --image "${IMAGE}" \
+            --tags ci "${SHA_TAG}" \
+            --report-visibility

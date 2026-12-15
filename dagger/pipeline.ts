@@ -113,6 +113,24 @@ async function buildBases(
   const vcsRef = execSync("git rev-parse --short HEAD").toString().trim();
   const version = process.env.VERSION || vcsRef;
 
+  // Build the shared lifeboat root first and load it into the local daemon so
+  // the bases below (which FROM achaean-lifeboat:latest) can resolve it. The
+  // lifeboat is an internal pipeline input here; publishing it as a standalone
+  // registry image is tracked separately.
+  console.log("Building base: achaean-lifeboat");
+  const lifeboat = client
+    .container()
+    // @ts-ignore - Dagger SDK method exists at runtime
+    .build(src, {
+      dockerfile: "bases/Dockerfile.lifeboat",
+      buildArgs: [
+        { name: "BUILD_DATE", value: buildDate },
+        { name: "VCS_REF", value: vcsRef },
+        { name: "VERSION", value: version },
+      ],
+    });
+  await exportToLocalDaemon(lifeboat, "achaean-lifeboat");
+
   for (const base of BASES) {
     console.log(`Building base: ${base.name}`);
     const image = client
