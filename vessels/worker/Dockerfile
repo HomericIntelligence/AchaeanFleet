@@ -14,8 +14,8 @@ LABEL org.opencontainers.image.description="Shell worker vessel — no AI tool, 
 ARG BUILD_DATE
 ARG VCS_REF
 ARG VERSION
-ARG YQ_VERSION=v4.54.2
-ENV YQ_VERSION=v4.54.2
+ARG YQ_VERSION=v4.55.1
+ENV YQ_VERSION=v4.55.1
 ARG GIT_SHA=unknown
 LABEL org.opencontainers.image.created=${BUILD_DATE}
 LABEL org.opencontainers.image.revision=${VCS_REF}
@@ -27,8 +27,8 @@ USER root
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 ARG TARGETARCH=amd64
-ARG YQ_AMD64_SHA256=44c7759059b4910827a0059a2757b22001e59360cdecdb2ef8dedc4b6c7e9f32
-ARG YQ_ARM64_SHA256=bd44211dcd29a5f0eb701d4b7eb5ccd0cfff3bd3966cb4f7f9bd5b13701d997e
+ARG YQ_AMD64_SHA256=6e92be74575f4a03255b0aff9f7fcba37071a26c955387d4f62ca21ed4e190e9
+ARG YQ_ARM64_SHA256=69d0349df0e6b6bcedc7261d4672c09169505fbbbce277e4a20dcec8ee7580e9
 
 # Install required tools — failures here are fatal
 RUN apt-get update && \
