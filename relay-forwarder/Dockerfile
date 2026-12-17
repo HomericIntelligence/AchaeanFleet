@@ -13,3 +13,8 @@ FROM scratch
 COPY --from=build /relay-forwarder /relay-forwarder
 USER 65534:65534
 ENTRYPOINT ["/relay-forwarder"]
+# The image is a binary carrier staged into guests, not a mesh service. The
+# healthcheck proves the staged binary executes; it never fires in practice
+# because the image is never run as a mesh container.
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD ["/relay-forwarder", "-version"]
