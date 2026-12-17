@@ -58,6 +58,10 @@ jobs:
             dockerfile: vessels/hello-world/Dockerfile
             base: ''
             base_dockerfile: ''
+          - name: achaean-relay-forwarder
+            dockerfile: relay-forwarder/Dockerfile
+            base: ''
+            base_dockerfile: ''
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
