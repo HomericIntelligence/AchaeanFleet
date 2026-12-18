@@ -1,0 +1,32 @@
+name: Linux x86-64 Packaging Dry-Run
+
+# AchaeanFleet's tag release remains release.yml: its vessel matrix builds
+# local base images in the same job before the vessel image. This caller
+# validates the shared Proteus OCI packaging contract for base-independent
+# images on PR/main with publish disabled.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: linux-x86-package-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  package-linux-x86:
+    name: package-linux-x86
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    uses: HomericIntelligence/Proteus/.github/workflows/linux-x86-release.yml@93be140aabf43125aadd76dcf2d1433fa560db98
+    with:
+      tooling_ref: 93be140aabf43125aadd76dcf2d1433fa560db98
+      config_path: .release/linux-x86.json
+      publish: false
