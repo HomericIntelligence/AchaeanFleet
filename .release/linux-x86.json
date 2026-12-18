@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "repository": "HomericIntelligence/AchaeanFleet",
+  "description": "AchaeanFleet linux/amd64 image packaging validation (tag release retained in release.yml with local base-image dependencies and image provenance)",
+  "version": {
+    "tag_pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$",
+    "sources": [
+      {
+        "type": "toml",
+        "path": "pixi.toml",
+        "key": "workspace.version"
+      }
+    ]
+  },
+  "notes": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "name": "hello-world-image",
+      "profile": "oci",
+      "runner": "ubuntu-24.04",
+      "timeout_minutes": 30,
+      "image": "ghcr.io/homericintelligence/achaean-hello-world",
+      "dockerfile": "vessels/hello-world/Dockerfile",
+      "context": ".",
+      "smoke": "set -euo pipefail; test \"$(docker image inspect --format '{{.Os}}/{{.Architecture}}' \"$RELEASE_IMAGE\")\" = linux/amd64; docker run --rm --entrypoint /bin/sh \"$RELEASE_IMAGE\" -c 'test -x /usr/local/bin/hello_myrmidon'",
+      "sbom": true,
+      "publish": [
+        "github"
+      ]
+    },
+    {
+      "name": "relay-forwarder-image",
+      "profile": "oci",
+      "runner": "ubuntu-24.04",
+      "timeout_minutes": 30,
+      "image": "ghcr.io/homericintelligence/achaean-relay-forwarder",
+      "dockerfile": "relay-forwarder/Dockerfile",
+      "context": ".",
+      "smoke": "set -euo pipefail; test \"$(docker image inspect --format '{{.Os}}/{{.Architecture}}' \"$RELEASE_IMAGE\")\" = linux/amd64; docker run --rm \"$RELEASE_IMAGE\" -version",
+      "sbom": true,
+      "publish": [
+        "github"
+      ]
+    }
+  ]
+}
