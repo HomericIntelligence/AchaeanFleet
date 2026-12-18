@@ -2,7 +2,7 @@
 FROM python:3.14.10-slim-bookworm@sha256:3fe1a0b6c2d6b2ebb572906cdabeca75aeb558c0c17db5ffefbcf8094871c32b AS tools
 
 ARG GIT_VERSION=1:2.39.5-0+deb12u3
-ARG DEBIAN_SNAPSHOT=20261209T000000Z
+ARG DEBIAN_SNAPSHOT=20261216T000000Z
 ARG PIP_VERSION=26.3
 ARG CODEX_VERSION=0.153.4
 ARG CODEX_ARM64_SHA256=439c0dd0d6923f607b4e5cd1e3079c12f0b86f6e5007f07e377d6ad25e2d7bb9
@@ -75,6 +75,7 @@ ARG ATHENA_PYTHON_SHA256=4f4c88910b6d485ae689143880e5e81b595a48a51ecb391b2f14fea
 #   zlib                1:1.2.13.dfsg-1+deb12u1 CVE-2026-85091, DLA-4951-1
 #   zstd                1.5.4+dfsg2-5+deb12u1   CVE-2026-124851, DLA-4946-1
 #   pam                 1.5.2-6+deb12u3         DLA-4941-1
+#   shadow (login/passwd) 1:4.13.1+dfsg1-0+deb12u1 CVE-2026-150246
 #
 # Remove these pins when the official base image carries the point updates;
 # re-pin the base digest at that point. The Trivy scan of the built image is
@@ -94,6 +95,7 @@ RUN test "$(dpkg --print-architecture)" = arm64 \
         "libzstd1=1.5.4+dfsg2-5+deb12u1" "libpam0g=1.5.2-6+deb12u3" \
         "libpam-modules=1.5.2-6+deb12u3" "libpam-modules-bin=1.5.2-6+deb12u3" \
         "libpam-runtime=1.5.2-6+deb12u3" \
+        "login=1:4.13.1+dfsg1-0+deb12u1" "passwd=1:4.13.1+dfsg1-0+deb12u1" \
     && rm -rf /var/lib/apt/lists/* \
     && ln -s /usr/local/bin/python3 /usr/bin/python3 \
     && ln -s /usr/local/bin/python /usr/bin/python

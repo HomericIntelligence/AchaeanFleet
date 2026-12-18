@@ -7,18 +7,18 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# These exact v4.54.2 release artifacts were independently checksum-verified and
-# embed go1.27.3 in their build info (``strings <binary> | grep -Eo 'go1\.[0-9]+\.[0-9]+'``
-# on both downloaded assets). Pinning the artifact bytes keeps suppression removal
-# tied to the inspected binaries rather than to a mutable version label.
+# These exact v4.55.1 release artifacts were checksum-verified and embed
+# go1.27.5 with golang.org/x/net v0.65.0 in their build info (``strings <binary>``).
+# Pinning the artifact bytes keeps suppression removal tied to the inspected
+# binaries rather than to a mutable version label.
 PATCHED_YQ_ARTIFACTS = {
     "amd64": {
         "asset": "yq_linux_amd64",
-        "sha256": "44c7759059b4910827a0059a2757b22001e59360cdecdb2ef8dedc4b6c7e9f32",
+        "sha256": "6e92be74575f4a03255b0aff9f7fcba37071a26c955387d4f62ca21ed4e190e9",
     },
     "arm64": {
         "asset": "yq_linux_arm64",
-        "sha256": "bd44211dcd29a5f0eb701d4b7eb5ccd0cfff3bd3966cb4f7f9bd5b13701d997e",
+        "sha256": "69d0349df0e6b6bcedc7261d4672c09169505fbbbce277e4a20dcec8ee7580e9",
     },
 }
 FIXED_YQ_CVES = {
@@ -34,7 +34,7 @@ def test_fixed_yq_artifacts_do_not_retain_trivy_suppressions() -> None:
     versions = yaml.safe_load((ROOT / "versions.yml").read_text())
     yq = versions["tools"]["yq"]
 
-    assert yq["version"] == "v4.54.2"
+    assert yq["version"] == "v4.55.1"
     assert yq["checksums"] == PATCHED_YQ_ARTIFACTS
 
     ignored_ids = {

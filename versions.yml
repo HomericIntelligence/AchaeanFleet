@@ -14,7 +14,7 @@
 athena_tools:
   platform: "linux/arm64"
   python_image: "python:3.14.10-slim-bookworm@sha256:3fe1a0b6c2d6b2ebb572906cdabeca75aeb558c0c17db5ffefbcf8094871c32b"
-  debian_snapshot: "20261209T000000Z"
+  debian_snapshot: "20261216T000000Z"
   git: "1:2.39.5-0+deb12u3"
   pip: "26.3"
   codex: "0.153.4"
@@ -46,6 +46,7 @@ base_images:
       - bases/Dockerfile.node
       - bases/Dockerfile.minimal
       - bases/Dockerfile.python
+      - vessels/scylla/Dockerfile
   python:
     tag: "3.14-slim"
     digest: "sha256:656d12e70054d5fda18a045e2494c96701e9792dd1445f95b3d038df954f57e9"
@@ -63,6 +64,67 @@ base_images:
     digest: "sha256:67b30a61dc87758f0caf819646104f29ecbda97d920aaf5edc834128ac8493d3"
     used_by:
       - bases/Dockerfile.lifeboat
+
+  uv_0_12_2:
+    tag: "0.12.2"
+    digest: "sha256:069a51314a7bb6031777a9273205fe1b0b19e914ef418207d1338b268df641dd"
+    used_by:
+      - vessels/agamemnon/Dockerfile
+      - vessels/keystone/Dockerfile
+      - vessels/nestor/Dockerfile
+  uv_0_11_21:
+    tag: "0.11.21"
+    digest: "sha256:ff07b86af50d4d9391d9daf4ff89ce427bc544f9aae87057e69a1cc0aa369946"
+    used_by:
+      - vessels/charybdis/Dockerfile
+  uv_0_12_3:
+    tag: "0.12.3"
+    digest: "sha256:2d890623d310b57771ce840f0da5eed5fc6d657da05ffaa45d82797b53fa3abc"
+    used_by:
+      - vessels/odyssey/Dockerfile
+  ubuntu_26_04:
+    tag: "26.04"
+    digest: "sha256:678c6550cc43645e08669028bc177f50be4e7c5b8cca677067b1914d4afc7a03"
+    used_by:
+      - vessels/agamemnon/Dockerfile
+  ubuntu_untagged:
+    tag: "ubuntu"
+    digest: "sha256:678c6550cc43645e08669028bc177f50be4e7c5b8cca677067b1914d4afc7a03"
+    used_by:
+      - vessels/nestor/Dockerfile
+  debian_13_slim:
+    tag: "13-slim"
+    digest: "sha256:3a39a0592364683e6bab97937b72cad5a8fa6dcbbee90edb3bb48c7f8e94f258"
+    used_by:
+      - vessels/agamemnon/Dockerfile
+  python314_slim_argus:
+    tag: "3.14-slim"
+    digest: "sha256:ce40764625a4ff50df3548277632e7f96c4e77fe75fa848aae9885476e7df5a4"
+    used_by:
+      - vessels/argus-exporter/Dockerfile
+  python313_slim:
+    tag: "3.13-slim"
+    digest: "sha256:6771159cd4fa5d9bba1258caf0b82e6b73458c694d178ad97c5e925c2d0e1a91"
+    used_by:
+      - vessels/argus-jetstream-consumer/Dockerfile
+      - vessels/hermes/Dockerfile
+      - vessels/scylla/Dockerfile
+  python311_slim:
+    tag: "3.11-slim"
+    digest: "sha256:9c900dea9e8fb7e16277c179b555cc72d29a352dbc33cff48ad5a0412fd5bfc7"
+    used_by:
+      - vessels/nats-loki-bridge/Dockerfile
+  ubuntu_24_04_base:
+    tag: "24.04"
+    digest: "sha256:c4a8d5503dfb2a3eb8ab5f807da5bc69a85730fb49b5cfca2330194ebcc41c7b"
+    used_by:
+      - vessels/charybdis/Dockerfile
+      - vessels/odyssey/Dockerfile
+  ubuntu_24_04_keystone:
+    tag: "24.04"
+    digest: "sha256:019e8eb29a85e74d64925745884f2ec79aa27e3feab36353d24656f4d6b89467"
+    used_by:
+      - vessels/keystone/Dockerfile
 
 # ---------------------------------------------------------------------------
 # Vessel tool versions
@@ -96,17 +158,17 @@ tools:
         sha256: "4cbf32f4c31da7dae14712b65aadbce6acfa1a7a85bee986a2ce4eaaed4eb5c8"
 
   yq:
-    version: "v4.54.2"
-    source: "https://github.com/mikefarah/yq/releases/tag/v4.54.2"
+    version: "v4.55.1"
+    source: "https://github.com/mikefarah/yq/releases/tag/v4.55.1"
     used_by:
       - vessels/worker/Dockerfile
     checksums:
       amd64:
         asset: "yq_linux_amd64"
-        sha256: "44c7759059b4910827a0059a2757b22001e59360cdecdb2ef8dedc4b6c7e9f32"
+        sha256: "6e92be74575f4a03255b0aff9f7fcba37071a26c955387d4f62ca21ed4e190e9"
       arm64:
         asset: "yq_linux_arm64"
-        sha256: "bd44211dcd29a5f0eb701d4b7eb5ccd0cfff3bd3966cb4f7f9bd5b13701d997e"
+        sha256: "69d0349df0e6b6bcedc7261d4672c09169505fbbbce277e4a20dcec8ee7580e9"
 
   npm:
     version: "11.21.2"
@@ -115,6 +177,7 @@ tools:
       - bases/Dockerfile.minimal
       - bases/Dockerfile.node
       - bases/Dockerfile.python
+      - vessels/scylla/Dockerfile
     checksums: null  # installed via npm; integrity enforced by npm registry
 
   tar:
@@ -129,6 +192,7 @@ tools:
       - bases/Dockerfile.minimal
       - bases/Dockerfile.node
       - bases/Dockerfile.python
+      - vessels/scylla/Dockerfile
     checksums: null  # vendored replacement; integrity enforced by npm registry
 
   yarn:
