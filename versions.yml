@@ -131,6 +131,14 @@ base_images:
 # ---------------------------------------------------------------------------
 tools:
 
+  codex:
+    version: "0.179.0"
+    source: "https://registry.npmjs.org/@openai/codex/0.179.0"
+    used_by:
+      - vessels/codex/Dockerfile
+      - vessels/fleet/package.json
+    checksums: null  # npm lockfile records registry integrity for both platforms
+
   goose:
     version: "1.31.1"
     source: "https://github.com/block/goose/releases/tag/v1.31.1"
