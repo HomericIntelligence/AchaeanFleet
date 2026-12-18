@@ -68,8 +68,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "relay-forwarder: --socket, --token, and -- <command> are required")
 		return 2
 	}
-	if strings.ContainsAny(*token, " \t\r\n") || strings.ContainsAny(*socket, "\r\n") {
-		fmt.Fprintln(stderr, "relay-forwarder: --token and --socket must not contain whitespace")
+	if strings.ContainsAny(*token, " \t\r\n") {
+		fmt.Fprintln(stderr, "relay-forwarder: --token must not contain whitespace")
+		return 2
+	}
+	if strings.ContainsAny(*socket, "\r\n") {
+		fmt.Fprintln(stderr, "relay-forwarder: --socket must not contain line breaks")
 		return 2
 	}
 	if *bringUpLo {
@@ -88,7 +92,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	go func() {
-		_ = srv.Serve(listener)
+		if serveErr := srv.Serve(listener); serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
+			fmt.Fprintf(stderr, "relay-forwarder: serve: %v\n", serveErr)
+		}
 	}()
 
 	child := exec.Command(command[0], command[1:]...)

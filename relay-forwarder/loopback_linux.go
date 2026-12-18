@@ -12,7 +12,7 @@ import (
 // bringUpLoopback sets IFF_UP on the loopback interface. It is idempotent:
 // the current flags are read first and only the UP bit is added, so an
 // already-up interface is left unchanged. A permission denial is returned
-// as an error; callers treat the call as best-effort.
+// as an error; the caller decides whether the failure is fatal.
 func bringUpLoopback() error {
 	fd, err := unix.Socket(unix.AF_INET, unix.SOCK_DGRAM, 0)
 	if err != nil {
