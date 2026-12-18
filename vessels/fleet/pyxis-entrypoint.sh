@@ -4,6 +4,8 @@ umask 077
 PATH="/opt/fleet/bin:/opt/codex-bin${PATH:+:$PATH}"
 export PATH
 valid_single_id_map() {
+    # Word splitting is required to validate the three numeric columns.
+    # shellcheck disable=SC2046
     set -- $(cat "$1")
     [ "$#" -eq 3 ] && [ "$1" = 0 ] && [ "$3" = 1 ]
 }
