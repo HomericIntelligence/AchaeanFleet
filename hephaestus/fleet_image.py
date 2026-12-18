@@ -351,7 +351,8 @@ def main() -> int:
         print(json.dumps(plan, indent=2))
         return 0
     except (ValueError, OSError, KeyError, tarfile.TarError, subprocess.CalledProcessError) as error:
-        arguments.exit(1, f"Fleet image: {error}\n")
+        print(f"Fleet image: {error}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":
