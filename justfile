@@ -6,6 +6,38 @@
 default:
     @just --list
 
+# Fleet image build contract tests (stdlib only; no image build dependency install).
+test-fleet-images:
+    python3 -m unittest discover -s tests -p 'test_fleet_images.py' -v
+
+# Resolve npm lock metadata only; this does not install a runtime or node_modules.
+fleet-lock-codex:
+    cd vessels/fleet && npm install --package-lock-only --ignore-scripts --no-audit --no-fund --cache "${FLEET_NPM_CACHE:-$HOME/.cache/npm}"
+
+# Validate a bundle and print the exact build command, without building.
+[positional-arguments]
+fleet-image-plan +ARGS:
+    python3 -m hephaestus.fleet_image plan "$@"
+
+# Package already-built target-platform wheels and their hash-locked requirements.
+[positional-arguments]
+fleet-image-bundle +ARGS:
+    python3 -m hephaestus.fleet_image bundle "$@"
+
+# Export one architecture to OCI with BuildKit-generated SBOM/provenance.
+[positional-arguments]
+fleet-image-build +ARGS:
+    python3 -m hephaestus.fleet_image build "$@"
+
+# Build source-pinned Fleet images and run isolated native Linux packaging checks.
+[positional-arguments]
+fleet-ci +ARGS:
+    python3 -m hephaestus.fleet_ci "$@"
+
+# Focused contract checks; actual images/runtime are exercised by fleet-ci.
+test-fleet-ci:
+    python3 -m unittest tests.test_fleet_ci tests.test_fleet_images
+
 # =============================================================================
 # Variables
 # =============================================================================

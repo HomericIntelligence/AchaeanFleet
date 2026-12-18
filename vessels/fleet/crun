@@ -1,0 +1,19 @@
+#!/bin/sh
+# Pyxis starts the worker in a single-id user namespace where devpts gid=5 is
+# unmapped. Normalize only that mount option in Podman's generated OCI bundle.
+bundle=""
+previous=""
+for argument in "$@"; do
+    if [ "$previous" = "--bundle" ]; then
+        bundle=$argument
+    fi
+    case "$argument" in
+        --bundle=*) bundle=${argument#--bundle=} ;;
+    esac
+    previous=$argument
+done
+if [ -n "$bundle" ] && [ -f "$bundle/config.json" ]; then
+    cp "$bundle/config.json" "$bundle/config.json.orig" 2>/dev/null || true
+    sed -i 's/gid=5/gid=0/g' "$bundle/config.json"
+fi
+exec /usr/bin/crun.real "$@"

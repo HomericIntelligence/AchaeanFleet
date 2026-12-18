@@ -18,6 +18,10 @@ decisions; Odysseus displays the resulting work and logs. This image has its own
 ARM64 build recipe and joins the existing build, scan, smoke and publication
 gates. It does not add a Compose agent service or an orchestration authority.
 
+The separate Fleet worker, build-tool, and Pyxis images follow the digest-pinned
+build and attestation contract in [Fleet image architecture](docs/fleet-images.md)
+and the [Fleet image contract](vessels/fleet/README.md).
+
 ```
                         ┌─────────────────────────────────────────┐
                         │            AchaeanFleet images           │
