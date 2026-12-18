@@ -6,6 +6,7 @@ on:
     paths:
       - 'bases/**'
       - 'vessels/**'
+      - 'relay-forwarder/**'
       - 'dagger/**'
       - 'compose/**'
       - 'tests/**'
@@ -23,6 +24,7 @@ on:
     paths:
       - 'bases/**'
       - 'vessels/**'
+      - 'relay-forwarder/**'
       - 'dagger/**'
       - 'compose/**'
       - 'tests/**'
