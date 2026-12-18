@@ -31,13 +31,16 @@ RUN git clone -q ${UPSTREAM_REPO} /src \
 # The atlas module lives in the dashboard/ subdirectory of the Argus repo.
 WORKDIR /src/dashboard
 
-# The pinned Argus commit predates the current x/crypto and klauspost/compress
-# releases. Upgrade the indirect modules before compiling so the final static
-# binaries carry patched implementations instead of the vulnerable versions.
-# Go 1.27.5 includes the crypto/x509 fix (CVE-2026-111943) and the stdlib
-# fixes for CVE-2026-97044/97047/97048/97049/97050/97053.
+# The pinned Argus commit predates the current x/crypto, klauspost/compress,
+# and go-chi/chi releases. Upgrade the indirect modules before compiling so the
+# final static binaries carry patched implementations instead of the
+# vulnerable versions. Go 1.27.5 includes the crypto/x509 fix (CVE-2026-111943)
+# and the stdlib fixes for CVE-2026-97044/97047/97048/97049/97050/97053. The
+# go-chi/chi bump clears GHSA-rjr7-jggh-pgcp (RealIP middleware IP spoofing;
+# fixed in 5.3.0).
 RUN go mod edit -require=golang.org/x/crypto@v0.62.0 \
     -require=github.com/klauspost/compress@v1.21.0 \
+    -require=github.com/go-chi/chi/v5@v5.3.2 \
     && go mod tidy
 
 RUN --mount=type=cache,target=/go/pkg/mod \
