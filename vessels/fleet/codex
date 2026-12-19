@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+dir=${0%/*}
+[ "${dir}" = "${0}" ] && dir=.
+exec "${dir}/bin/codex" "$@"

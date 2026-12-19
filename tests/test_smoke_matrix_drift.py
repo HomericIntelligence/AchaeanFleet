@@ -62,6 +62,7 @@ SMOKE_JOB_NAME = "test-smoke-vessels"
 # build-vessels / push-to-registry matrices.
 EXCLUDED_VESSELS = {
     "worker",
+    "fleet",
     "aider",
     "hello-world",
     "codebuff",
@@ -78,6 +79,23 @@ EXCLUDED_VESSELS = {
     "atlas",
     "nats-loki-bridge",
 }
+
+
+def test_fleet_dedicated_ci_covers_both_native_platforms_and_actual_runtime():
+    """Fleet has a dedicated workflow because it uses explicit wheel contexts."""
+    path = REPO_ROOT / ".github/workflows/fleet-images.yml"
+    assert path.is_file(), "Fleet requires a dedicated actual-image CI gate"
+    workflow = yaml.safe_load(path.read_text())
+    job = workflow["jobs"]["fleet-images"]
+    rows = job["strategy"]["matrix"]["include"]
+    assert {(row["platform"], row["runner"]) for row in rows} == {
+        ("linux/amd64", "ubuntu-24.04"), ("linux/arm64", "ubuntu-24.04-arm")}
+    assert job.get("continue-on-error") is not True
+    runs = [step.get("run", "") for step in job["steps"]]
+    assert any("just fleet-ci run" in run for run in runs), (
+        "planning/unit tests cannot replace actual image/runtime execution")
+    assert any(step.get("uses", "").startswith("docker/setup-buildx-action@")
+               for step in job["steps"])
 
 
 def _load_workflow() -> dict:
