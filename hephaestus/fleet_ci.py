@@ -190,7 +190,7 @@ def prepare(platform: str, source: Path, output: Path) -> dict:
     shutil.copyfile(wheel, wheelhouse / wheel.name)
     requirements = output / "requirements.txt"
     requirements.write_text(runtime_lock.read_text().rstrip() + "\n" +
-                            f"homericintelligence-hephaestus[automation]=={version} --hash=sha256:{digest(wheel)}\n")
+                            f"homericintelligence-hephaestus[automation,nats]=={version} --hash=sha256:{digest(wheel)}\n")
     prepare_bundle(["--platform", platform, "--wheelhouse", str(wheelhouse),
                     "--requirements", str(requirements), "--hephaestus-revision", revision,
                     "--output", str(output / "bundle")])

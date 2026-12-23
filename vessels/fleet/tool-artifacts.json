@@ -20,5 +20,18 @@
       "url": "https://github.com/prefix-dev/pixi/releases/download/v0.70.2/pixi-aarch64-unknown-linux-musl.tar.gz",
       "sha256": "19f61d069f7ab963f3b9d6794134f893c83ecd2b7cd698e19268daa3a1fa606b"
     }
+  },
+  "gh": {
+    "version": "2.108.0",
+    "linux/amd64": {
+      "url": "https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_amd64.tar.gz",
+      "sha256": "09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e",
+      "member": "gh_2.108.0_linux_amd64/bin/gh"
+    },
+    "linux/arm64": {
+      "url": "https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_arm64.tar.gz",
+      "sha256": "46bb1b078dc84ce817b6a14dc1eeb3e1d7c7e6c16f61a84b73ed8a2f4466df02",
+      "member": "gh_2.108.0_linux_arm64/bin/gh"
+    }
   }
 }

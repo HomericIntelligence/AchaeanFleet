@@ -316,6 +316,39 @@ class FleetImageTests(unittest.TestCase):
         self.assertEqual([file.name for file in output.iterdir()], ["just"])
         with self.assertRaisesRegex(ValueError, "digest mismatch"):
             fleet_image.install_tool_archive(path, "0" * 64, "just", output)
+        nested_stream = io.BytesIO()
+        with tarfile.open(fileobj=nested_stream, mode="w:gz") as archive:
+            binary = tarfile.TarInfo("gh_2.108.0_linux_amd64/bin/gh")
+            binary.size = 8
+            archive.addfile(binary, io.BytesIO(b"ghbinary"))
+        nested_path = self.work / "gh.tar.gz"
+        nested_path.write_bytes(nested_stream.getvalue())
+        nested_digest = hashlib.sha256(nested_path.read_bytes()).hexdigest()
+        fleet_image.install_tool_archive(
+            nested_path, nested_digest, "gh", output,
+            member="gh_2.108.0_linux_amd64/bin/gh")
+        self.assertEqual((output / "gh").read_bytes(), b"ghbinary")
+        with self.assertRaisesRegex(ValueError, "unsupported tool"):
+            fleet_image.install_tool_archive(nested_path, nested_digest, "curl", output)
+
+    def test_fleet_stage_tools_and_runtime_locks_are_pinned(self):
+        artifacts = json.loads((ROOT / "vessels/fleet/tool-artifacts.json").read_text())
+        gh = artifacts["gh"]
+        self.assertEqual(gh["version"], "2.108.0")
+        self.assertEqual(gh["linux/amd64"]["sha256"],
+                         "09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e")
+        self.assertEqual(gh["linux/arm64"]["sha256"],
+                         "46bb1b078dc84ce817b6a14dc1eeb3e1d7c7e6c16f61a84b73ed8a2f4466df02")
+        self.assertEqual(gh["linux/amd64"]["member"], "gh_2.108.0_linux_amd64/bin/gh")
+        self.assertEqual(gh["linux/arm64"]["member"], "gh_2.108.0_linux_arm64/bin/gh")
+        nats = ("nats-py==2.17.0 --hash=sha256:"
+                "fc7d01f68957462220d6bdce310cad1707eeb5fbd369903d84217b18ea341c0e")
+        for arch in ("amd64", "arm64"):
+            lock = (ROOT / f"vessels/fleet/ci/runtime-{arch}.txt").read_text()
+            self.assertIn(nats, lock)
+        dockerfile = (ROOT / "vessels/fleet/Dockerfile").read_text()
+        self.assertIn("/usr/local/bin/gh --version", dockerfile)
+        self.assertIn("[automation,nats]", (ROOT / "hephaestus/fleet_ci.py").read_text())
 
     def test_build_evidence_requires_sbom_and_provenance_bound_to_the_image(self):
         from hephaestus import fleet_image

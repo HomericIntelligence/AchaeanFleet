@@ -35,12 +35,14 @@ The build requires three actual registry digest references:
 - `--sbom-generator`: a digest-pinned BuildKit-compatible SBOM scanner, such as the
   BuildKit Syft scanner. Resolve and review this digest before building.
 
-The toolchain installs just **1.51.0** and pixi **0.70.2**, checking the per-platform
-release archive SHA256 before extracting only the named executable. The recorded
-checksums came from the upstream release checksum files:
+The toolchain installs just **1.51.0**, pixi **0.70.2**, and GitHub CLI (`gh`)
+**2.108.0**, checking the per-platform release archive SHA256 before extracting
+only the named executable. The recorded checksums came from the upstream release
+checksum files:
 [just](https://github.com/casey/just/releases/download/1.51.0/SHA256SUMS),
 [pixi amd64](https://github.com/prefix-dev/pixi/releases/download/v0.70.2/pixi-x86_64-unknown-linux-musl.tar.gz.sha256),
-[pixi arm64](https://github.com/prefix-dev/pixi/releases/download/v0.70.2/pixi-aarch64-unknown-linux-musl.tar.gz.sha256).
+[pixi arm64](https://github.com/prefix-dev/pixi/releases/download/v0.70.2/pixi-aarch64-unknown-linux-musl.tar.gz.sha256),
+[gh 2.108.0](https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_checksums.txt).
 
 Codex npm dependency integrity comes from `package-lock.json`. Regenerate lock
 metadata with `just fleet-lock-codex`; that command does not install node_modules.
@@ -52,8 +54,10 @@ checkout. Build inputs record file hashes and the dirty state.
 
 Build the actual Fleet-capable Hephaestus source through that repository's package
 recipe. Resolve its complete Python 3.13 dependency closure for the target Linux
-architecture. Include the `automation` extra for issue-stage execution. Do not
-substitute a published version that does not contain `hephaestus-fleet-worker`.
+architecture. Include the `automation` and `nats` extras for issue-stage
+execution and the private stage-object channel. The runtime locks install
+`nats-py` 2.17.0 for that channel. Do not substitute a published version that does
+not contain `hephaestus-fleet-worker`.
 
 The wheelhouse must contain the built Hephaestus wheel and every dependency wheel.
 Supply a requirements file with one exact package pin and SHA256 hash per line:

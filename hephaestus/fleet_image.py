@@ -47,14 +47,20 @@ def digest(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def install_tool_archive(archive: Path, expected: str, binary: str, output: Path) -> None:
+def install_tool_archive(
+    archive: Path, expected: str, binary: str, output: Path, *, member: str | None = None
+) -> None:
     """Install only the named executable after verifying the complete archive."""
     if not HASH.fullmatch(expected) or digest(archive) != expected:
         raise ValueError("tool archive digest mismatch")
-    if binary not in ("just", "pixi"):
+    if binary not in ("just", "pixi", "gh"):
         raise ValueError("unsupported tool")
+    member = binary if member is None else member
+    if (not member or member.startswith("/") or ".." in Path(member).parts
+            or member != member.strip()):
+        raise ValueError("invalid tool archive member")
     with tarfile.open(archive, "r:gz") as source:
-        entry = source.getmember(binary)
+        entry = source.getmember(member)
         if not entry.isfile():
             raise ValueError("tool archive executable must be a regular file")
         stream = source.extractfile(entry)
@@ -76,7 +82,7 @@ def install_tools(argv: list[str]) -> int:
     arguments.add_argument("--destination", type=Path, required=True)
     args = arguments.parse_args(argv)
     artifacts = json.loads(args.artifacts.read_text())
-    for name in ("just", "pixi"):
+    for name in ("just", "pixi", "gh"):
         artifact = artifacts[name][args.platform]
         if not artifact["url"].startswith("https://github.com/"):
             raise ValueError("tool URL must use the recorded HTTPS release source")
@@ -86,7 +92,10 @@ def install_tools(argv: list[str]) -> int:
                 with archive.open("wb") as target:
                     while chunk := response.read(1024 * 1024):
                         target.write(chunk)
-            install_tool_archive(archive, artifact["sha256"], name, args.destination)
+            install_tool_archive(
+                archive, artifact["sha256"], name, args.destination,
+                member=artifact.get("member", name),
+            )
     return 0
 
 
