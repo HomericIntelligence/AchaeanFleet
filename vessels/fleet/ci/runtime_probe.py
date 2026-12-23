@@ -9,6 +9,11 @@ from pathlib import Path
 import socket
 import subprocess
 import time
+import shutil
+
+
+GH_VERSION = "2.108.0"
+NATS_VERSION = "2.17.0"
 
 
 def require(condition: bool, message: str) -> None:
@@ -80,6 +85,44 @@ def build_tools() -> dict:
     return {"recipe": "probe", "recipeCompleted": True}
 
 
+def stage_tools() -> dict:
+    """Inspect the pinned Fleet stage tools without network access."""
+    tools = {
+        "gh": ["gh", "--version"],
+        "ssh-keygen": ["ssh", "-V"],
+        "rg": ["rg", "--version"],
+        "curl": ["curl", "--version"],
+    }
+    availability = {}
+    for name, argv in tools.items():
+        executable = shutil.which("ssh-keygen" if name == "ssh-keygen" else argv[0])
+        if not executable:
+            availability[name] = {"available": False, "version": None}
+            continue
+        result = subprocess.run(argv, capture_output=True, text=True, timeout=5)
+        if result.returncode != 0:
+            availability[name] = {"available": False, "version": None}
+            continue
+        version = (result.stdout + result.stderr).strip().splitlines()
+        observed = version[0] if version else None
+        if name == "gh":
+            require(observed is not None and observed.startswith(f"gh version {GH_VERSION}"),
+                    "unexpected gh stage tool version")
+        availability[name] = {
+            "available": True,
+            "version": observed,
+        }
+    try:
+        nats_version = importlib.metadata.version("nats-py")
+        require(nats_version == NATS_VERSION, "unexpected nats-py stage tool version")
+        nats_available = True
+    except importlib.metadata.PackageNotFoundError:
+        nats_version = None
+        nats_available = False
+    availability["nats-py"] = {"available": nats_available, "version": nats_version}
+    return availability
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target", choices=("worker", "worker-pyxis", "build-tools"))
@@ -90,9 +133,12 @@ def main() -> None:
     require(int(status["CapEff"].strip(), 16) == 0 and status["NoNewPrivs"].strip() == "1",
             "effective capability/no-new-privileges policy mismatch")
     Path("/var/lib/fleet/home").mkdir(mode=0o700)
+    tools = stage_tools()
+    require(all(tool["available"] for tool in tools.values()), "stage tool is unavailable")
     observations = worker(args.target) if args.target in {"worker", "worker-pyxis"} else build_tools()
     print(json.dumps({"target": args.target, "passed": True, "uid": os.getuid(),
                       "packageVersion": importlib.metadata.version("homericintelligence-hephaestus"),
+                      "stageTools": tools,
                       "effectiveCapabilities": status["CapEff"].strip(), "noNewPrivileges": True,
                       "authorizesAdmission": False, "normalModelToolRouteTested": False,
                       "observations": observations}, sort_keys=True))
