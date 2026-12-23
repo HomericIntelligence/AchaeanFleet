@@ -50,6 +50,7 @@ RUN python3 /opt/fleet-image.py install-tools --platform "linux/${TARGETARCH}" \
        --artifacts /opt/fleet-tool-artifacts.json --destination /usr/local/bin \
     && test "$(just --version)" = 'just 1.51.0' \
     && test "$(pixi --version)" = 'pixi 0.70.2' \
+    && test "$(/usr/local/bin/gh --version | head -n 1 | cut -d' ' -f3)" = '2.108.0' \
     && groupadd --gid 1000 agent \
     && useradd --uid 1000 --gid 1000 --create-home --shell /bin/bash agent \
     && mkdir -p /workspace /var/lib/fleet \

@@ -11,7 +11,9 @@ checksum does not grant authority to start work.
 The [Fleet image contract](../vessels/fleet/README.md) is separate from the legacy
 vessel matrix. It consumes a real Hephaestus wheel, the target platform's complete
 hash-locked dependency closure, reviewed base-image digests, and the pinned Codex
-0.179.0 package. `worker` and `build-tools` support Linux amd64 and arm64.
+0.179.0 package. The toolchain also installs pinned GitHub CLI 2.108.0, and the
+worker bundle contains `nats-py` 2.17.0 for the private stage-object channel.
+`worker` and `build-tools` support Linux amd64 and arm64.
 `worker-pyxis` is the trixie-based HPC variant with nested Podman 5.4.2, crun,
 slirp4netns and the single-id namespace crun wrapper for Pyxis allocations. Source
 snapshots include relevant uncommitted files through explicit file hashes; a Git
