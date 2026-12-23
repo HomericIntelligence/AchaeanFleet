@@ -355,24 +355,75 @@ class FleetImageTests(unittest.TestCase):
         self.assertIn("[automation,nats]", (ROOT / "hephaestus/fleet_ci.py").read_text())
 
     def test_runtime_probe_contract_reports_stage_tools_for_all_targets(self):
-        source = (ROOT / "vessels/fleet/ci/runtime_probe.py").read_text()
-        self.assertIn('def stage_tools()', source)
-        self.assertIn('"stageTools": tools', source)
-        self.assertIn('all(tool["available"] for tool in tools.values())', source)
-        for target in ("worker", "worker-pyxis", "build-tools"):
-            self.assertIn(target, source)
         spec = importlib.util.spec_from_file_location(
             "fleet_runtime_probe_contract", ROOT / "vessels/fleet/ci/runtime_probe.py")
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        response = mock.Mock(stdout="gh version 2.108.0 (2026-12-16)\n", stderr="")
-        with mock.patch.object(module.shutil, "which", return_value="/usr/bin/tool"), \
-                mock.patch.object(module.subprocess, "run", return_value=response), \
-                mock.patch.object(module.importlib.metadata, "version", return_value="2.17.0"):
-            observed = module.stage_tools()
-        self.assertEqual(set(observed), {"gh", "nats-py", "ssh-keygen", "rg", "curl"})
-        self.assertIn('GH_VERSION = "2.108.0"', source)
-        self.assertIn('NATS_VERSION = "2.17.0"', source)
+
+        artifacts = json.loads((ROOT / "vessels/fleet/tool-artifacts.json").read_text())
+        self.assertEqual(module.GH_VERSION, artifacts["gh"]["version"])
+        for arch in ("amd64", "arm64"):
+            lock = (ROOT / f"vessels/fleet/ci/runtime-{arch}.txt").read_text()
+            pins = dict(
+                line.split()[0].split("==", 1)
+                for line in lock.splitlines()
+                if line and not line.startswith("#") and "==" in line
+            )
+            self.assertEqual(module.NATS_VERSION, pins["nats-py"])
+
+        class Response:
+            def __init__(self, stdout="", stderr="", returncode=0):
+                self.stdout = stdout
+                self.stderr = stderr
+                self.returncode = returncode
+
+        responses = {
+            "gh": Response(stdout=f"gh version {module.GH_VERSION} (2026-12-16)\n"),
+            "ssh": Response(stderr="OpenSSH_9.2p1, OpenSSL 3.0.13\n"),
+            "rg": Response(stdout="ripgrep 14.1.0\n"),
+            "curl": Response(stdout="curl 8.5.0\n"),
+        }
+        expected_tools = {
+            "gh": {"available": True,
+                   "version": f"gh version {module.GH_VERSION} (2026-12-16)"},
+            "nats-py": {"available": True, "version": module.NATS_VERSION},
+            "ssh-keygen": {"available": True, "version": "OpenSSH_9.2p1, OpenSSL 3.0.13"},
+            "rg": {"available": True, "version": "ripgrep 14.1.0"},
+            "curl": {"available": True, "version": "curl 8.5.0"},
+        }
+        fake_path = mock.Mock()
+        fake_path.return_value.read_text.return_value = (
+            "CapEff:\t0000000000000000\nNoNewPrivs:\t1\n"
+        )
+
+        for target in ("worker", "worker-pyxis", "build-tools"):
+            with self.subTest(target=target):
+                worker = mock.Mock(return_value={"isolation": "worker", "target": target})
+                build_tools = mock.Mock(return_value={"recipe": "probe"})
+                output = io.StringIO()
+                with mock.patch.object(module, "Path", fake_path), \
+                        mock.patch.object(module.os, "getuid", return_value=1000), \
+                        mock.patch.object(module.os, "umask"), \
+                        mock.patch.object(module.shutil, "which", return_value="/usr/bin/tool"), \
+                        mock.patch.object(module.importlib.metadata, "version",
+                                          return_value=module.NATS_VERSION), \
+                        mock.patch.object(module.subprocess, "run",
+                                          side_effect=lambda argv, **_: responses[argv[0]]), \
+                        mock.patch.object(module, "worker", worker), \
+                        mock.patch.object(module, "build_tools", build_tools), \
+                        mock.patch.object(sys, "argv", ["runtime_probe.py", target]), \
+                        mock.patch.object(sys, "stdout", output):
+                    module.main()
+                observed = json.loads(output.getvalue())
+                self.assertEqual(observed["target"], target)
+                self.assertTrue(observed["passed"])
+                self.assertEqual(observed["stageTools"], expected_tools)
+                if target == "build-tools":
+                    worker.assert_not_called()
+                    build_tools.assert_called_once_with()
+                else:
+                    worker.assert_called_once_with(target)
+                    build_tools.assert_not_called()
 
     def test_build_evidence_requires_sbom_and_provenance_bound_to_the_image(self):
         from hephaestus import fleet_image

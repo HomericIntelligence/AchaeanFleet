@@ -89,17 +89,20 @@ def stage_tools() -> dict:
     """Inspect the pinned Fleet stage tools without network access."""
     tools = {
         "gh": ["gh", "--version"],
-        "ssh-keygen": ["ssh-keygen", "-V"],
+        "ssh-keygen": ["ssh", "-V"],
         "rg": ["rg", "--version"],
         "curl": ["curl", "--version"],
     }
     availability = {}
     for name, argv in tools.items():
-        executable = shutil.which(argv[0])
+        executable = shutil.which("ssh-keygen" if name == "ssh-keygen" else argv[0])
         if not executable:
             availability[name] = {"available": False, "version": None}
             continue
         result = subprocess.run(argv, capture_output=True, text=True, timeout=5)
+        if result.returncode != 0:
+            availability[name] = {"available": False, "version": None}
+            continue
         version = (result.stdout + result.stderr).strip().splitlines()
         observed = version[0] if version else None
         if name == "gh":
