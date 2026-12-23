@@ -1,6 +1,6 @@
 {
   "schema": "hi/fleet-ci-inputs/v1",
-  "hephaestusRevision": "5a924f2d5f4bd510db46a44f3cbfc4195b21016c",
+  "hephaestusRevision": "119c7f44c95e0cff9e99cf3b57992899c8f3fa08",
   "hephaestusRepository": "https://github.com/HomericIntelligence/Hephaestus.git",
   "bases": {
     "amd64": {
