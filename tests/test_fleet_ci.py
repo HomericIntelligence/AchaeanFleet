@@ -7,11 +7,58 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class FleetCITests(unittest.TestCase):
+    def test_runtime_probe_reports_offline_stage_tools(self):
+        from vessels.fleet.ci import runtime_probe
+
+        class Response:
+            def __init__(self, output):
+                self.stdout = output
+                self.stderr = ""
+
+        responses = {
+            "gh": Response("gh version 2.108.0\n"),
+            "ssh-keygen": Response("OpenSSH_9.2p1, OpenSSL 3.0.13\n"),
+            "rg": Response("ripgrep 14.1.0\n"),
+            "curl": Response("curl 8.5.0\n"),
+        }
+        with mock.patch.object(runtime_probe.shutil, "which", return_value="/usr/bin/tool"), \
+                mock.patch.object(runtime_probe.importlib.metadata, "version",
+                                  return_value="2.17.0"), \
+                mock.patch.object(runtime_probe.subprocess, "run",
+                                  side_effect=lambda argv, **_: responses[argv[0]]):
+            observed = runtime_probe.stage_tools()
+        self.assertEqual(observed, {
+            "gh": {"available": True, "version": "gh version 2.108.0"},
+            "nats-py": {"available": True, "version": "2.17.0"},
+            "ssh-keygen": {"available": True, "version": "OpenSSH_9.2p1, OpenSSL 3.0.13"},
+            "rg": {"available": True, "version": "ripgrep 14.1.0"},
+            "curl": {"available": True, "version": "curl 8.5.0"},
+        })
+
+    def test_runtime_probe_rejects_drifted_pinned_stage_tools(self):
+        from vessels.fleet.ci import runtime_probe
+
+        with mock.patch.object(runtime_probe.shutil, "which", return_value="/usr/bin/tool"), \
+                mock.patch.object(runtime_probe.importlib.metadata, "version",
+                                  return_value="2.17.0"), \
+                mock.patch.object(runtime_probe.subprocess, "run", return_value=mock.Mock(
+                    stdout="gh version 2.107.0\n", stderr="")):
+            with self.assertRaisesRegex(RuntimeError, "unexpected gh stage tool version"):
+                runtime_probe.stage_tools()
+        with mock.patch.object(runtime_probe.shutil, "which", return_value="/usr/bin/tool"), \
+                mock.patch.object(runtime_probe.importlib.metadata, "version",
+                                  return_value="2.16.0"), \
+                mock.patch.object(runtime_probe.subprocess, "run", return_value=mock.Mock(
+                    stdout="gh version 2.108.0\n", stderr="")):
+            with self.assertRaisesRegex(RuntimeError, "unexpected nats-py stage tool version"):
+                runtime_probe.stage_tools()
+
     def test_just_recipe_preserves_paths_with_spaces(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "new output"
