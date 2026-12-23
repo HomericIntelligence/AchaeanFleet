@@ -348,6 +348,8 @@ class FleetImageTests(unittest.TestCase):
             self.assertIn(nats, lock)
         dockerfile = (ROOT / "vessels/fleet/Dockerfile").read_text()
         self.assertIn("/usr/local/bin/gh --version", dockerfile)
+        self.assertIn("openssh-client ripgrep curl", dockerfile)
+        self.assertIn("command -v ssh ssh-agent ssh-add ssh-keygen rg curl", dockerfile)
         self.assertIn("[automation,nats]", (ROOT / "hephaestus/fleet_ci.py").read_text())
 
     def test_build_evidence_requires_sbom_and_provenance_bound_to_the_image(self):
