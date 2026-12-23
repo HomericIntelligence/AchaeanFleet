@@ -29,9 +29,11 @@ The build requires three actual registry digest references:
   digest. The Dockerfile checks Python and Debian versions. Its toolchain stage
   installs Git/compiler packages from a fixed Debian snapshot
   (`20260909T000000Z` for bookworm, `20261124T000000Z` for trixie) and explicitly
-  installs the snapshot's `libpcre2-8-0`. The Pyxis target installs Podman 5.4.2
-  and its runtime dependencies from the fixed trixie snapshot and replaces crun
-  with a single-id devpts wrapper.
+  installs the snapshot's `libpcre2-8-0`, `openssh-client`, `ripgrep`, and
+  `curl`. The OpenSSH client supplies SSH commit signing and the agent bridge;
+  `ripgrep` and `curl` supply repository inspection and network diagnostics. The
+  Pyxis target installs Podman 5.4.2 and its runtime dependencies from the fixed
+  trixie snapshot and replaces crun with a single-id devpts wrapper.
 - `--sbom-generator`: a digest-pinned BuildKit-compatible SBOM scanner, such as the
   BuildKit Syft scanner. Resolve and review this digest before building.
 

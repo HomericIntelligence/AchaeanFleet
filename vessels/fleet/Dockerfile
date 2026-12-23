@@ -42,7 +42,8 @@ RUN python3 -c 'import sys; assert sys.version_info[:2] == (3, 13)' \
        > /etc/apt/sources.list \
     && apt-get update \
     && apt-get install -y --no-install-recommends git build-essential pkg-config ca-certificates \
-       "libpcre2-8-0=${libpcre2}" \
+       openssh-client ripgrep curl "libpcre2-8-0=${libpcre2}" \
+    && command -v ssh ssh-agent ssh-add ssh-keygen rg curl >/dev/null \
     && rm -rf /var/lib/apt/lists/*
 COPY hephaestus/fleet_image.py /opt/fleet-image.py
 COPY vessels/fleet/tool-artifacts.json /opt/fleet-tool-artifacts.json
