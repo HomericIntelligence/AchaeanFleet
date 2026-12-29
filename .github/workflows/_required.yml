@@ -668,11 +668,13 @@ jobs:
       - name: symlink-check (in container)
         run: bash scripts/run_ci_local.sh symlink-check
 
-  merge-gate:
-    name: merge-gate
+  required-checks-gate:
+    name: required-checks-gate
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 5
-    if: always()
+    if: ${{ always() }}
     needs:
       - forbid-suppressions
       - lint
@@ -692,14 +694,37 @@ jobs:
       - justfile-check
       - symlink-check
     steps:
-      - name: All required jobs succeeded
+      - name: Require every gating job to succeed
         env:
           RESULTS: ${{ toJson(needs) }}
+          EXPECTED_JOBS: >-
+            [
+              "forbid-suppressions",
+              "lint",
+              "unit-tests",
+              "integration-tests",
+              "security-dependency-scan",
+              "security-secrets-scan",
+              "build",
+              "test",
+              "package",
+              "install",
+              "release",
+              "schema-validation",
+              "deps-version-sync",
+              "markdownlint",
+              "pixi-check",
+              "justfile-check",
+              "symlink-check"
+            ]
         run: |
           set -euo pipefail
-          echo "$RESULTS" | jq -e '
-            to_entries
-            | map(select(.value.result != "success"))
-            | if length == 0 then true
-              else (map("\(.key): \(.value.result)") | join(", ") | error)
-              end'
+          jq -e --argjson expected "$EXPECTED_JOBS" '
+            . as $results
+            | ($expected | sort) as $want
+            | ($results | keys | sort) as $got
+            | if ($got == $want)
+                 and all($want[]; try ($results[.].result == "success") catch false)
+              then true
+              else "required-checks-gate: one or more gating results are not success" | error
+              end' <<< "$RESULTS"
