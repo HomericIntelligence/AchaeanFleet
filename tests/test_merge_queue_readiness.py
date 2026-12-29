@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import os
 import re
+import subprocess
 from collections import defaultdict
 from pathlib import Path
 
@@ -28,7 +31,30 @@ REQUIRED_CONTEXTS = {
     "unit-tests",
 }
 
-MERGE_GATE_CONTEXT = "merge-gate"
+REQUIRED_GATE_JOB_ID = "required-checks-gate"
+REQUIRED_GATE_CONTEXT = "required-checks-gate"
+REQUIRED_GATING_JOB_IDS = frozenset(
+    {
+        "forbid-suppressions",
+        "deps-version-sync",
+        "schema-validation",
+        "markdownlint",
+        "pixi-check",
+        "justfile-check",
+        "symlink-check",
+        "lint",
+        "unit-tests",
+        "integration-tests",
+        "security-dependency-scan",
+        "security-secrets-scan",
+        "build",
+        "test",
+        "package",
+        "install",
+        "release",
+    }
+)
+INFORMATIONAL_JOB_IDS: frozenset[str] = frozenset()
 FULL_REQUIRED_EVENTS = frozenset({"merge_group", "pull_request", "push"})
 FULL_REQUIRED_WORKFLOW = WORKFLOWS_DIR / "_required.yml"
 MERGE_QUEUE_SMOKE_WORKFLOW = WORKFLOWS_DIR / "merge-queue-smoke.yml"
@@ -359,15 +385,152 @@ def test_required_context_workflow_has_event_parity_without_smoke_carrier() -> N
         "merge_group": frozenset(REQUIRED_CONTEXTS),
     }
 
-    merge_gate_producers = [
+    required_gate_producers = [
         (path, job_id)
         for path, workflow in workflows.items()
         for job_id, job in workflow.get("jobs", {}).items()
-        if job.get("name", job_id) == MERGE_GATE_CONTEXT
+        if job.get("name", job_id) == REQUIRED_GATE_CONTEXT
     ]
-    assert merge_gate_producers == [
-        (FULL_REQUIRED_WORKFLOW, "merge-gate"),
-    ], "The real required workflow must be the only merge-gate producer"
+    assert required_gate_producers == [
+        (FULL_REQUIRED_WORKFLOW, REQUIRED_GATE_JOB_ID),
+    ], "The real required workflow must be the only required-checks-gate producer"
 
-    full_gate = workflows[FULL_REQUIRED_WORKFLOW]["jobs"]["merge-gate"]
-    assert full_gate.get("if") == "always()"
+    full_gate = workflows[FULL_REQUIRED_WORKFLOW]["jobs"][REQUIRED_GATE_JOB_ID]
+    assert full_gate.get("if") == "${{ always() }}"
+
+
+def _required_gate_step(workflow: dict) -> dict:
+    gate = workflow["jobs"][REQUIRED_GATE_JOB_ID]
+    assert len(gate["steps"]) == 1
+    return gate["steps"][0]
+
+
+def _gate_results(override: tuple[str, object] | None = None) -> dict:
+    results = {
+        job_id: {"result": "success"}
+        for job_id in REQUIRED_GATING_JOB_IDS
+    }
+    if override is None:
+        return results
+
+    job_id, result = override
+    if result is None:
+        del results[job_id]
+    elif result == {}:
+        results[job_id] = {}
+    else:
+        results[job_id] = {"result": result}
+    return results
+
+
+def _assert_required_checks_gate_contract(workflow: dict) -> None:
+    """Require the aggregate to cover the complete gating graph without CI side effects."""
+    jobs = workflow["jobs"]
+
+    gate_producers = [
+        (job_id, job.get("name", job_id))
+        for job_id, job in jobs.items()
+        if job_id == REQUIRED_GATE_JOB_ID
+        or job.get("name", job_id) == REQUIRED_GATE_CONTEXT
+    ]
+    assert gate_producers == [
+        (REQUIRED_GATE_JOB_ID, REQUIRED_GATE_CONTEXT),
+    ], "Exactly one job id and name required-checks-gate may exist"
+    assert set(jobs) == (
+        REQUIRED_GATING_JOB_IDS | INFORMATIONAL_JOB_IDS | {REQUIRED_GATE_JOB_ID}
+    ), "Every workflow job must be classified as gating, informational, or the gate"
+
+    gate = jobs[REQUIRED_GATE_JOB_ID]
+    assert gate["if"] == "${{ always() }}"
+    assert gate["permissions"] == {"contents": "read"}
+    assert gate["runs-on"] == "ubuntu-latest"
+    assert 0 < int(gate["timeout-minutes"]) <= 10
+
+    needs = gate["needs"]
+    assert isinstance(needs, list)
+    assert len(needs) == len(set(needs)), "Gate needs must not contain duplicates"
+    assert set(needs) == REQUIRED_GATING_JOB_IDS
+    assert set(needs).isdisjoint(INFORMATIONAL_JOB_IDS)
+
+    assert set(gate) == {
+        "name",
+        "runs-on",
+        "permissions",
+        "timeout-minutes",
+        "if",
+        "needs",
+        "steps",
+    }, "The aggregate may not declare actions, caches, secrets, or caller inputs"
+
+    step = _required_gate_step(workflow)
+    assert set(step) == {"name", "env", "run"}
+    assert step["env"]["RESULTS"] == "${{ toJson(needs) }}"
+    expected_jobs = json.loads(step["env"]["EXPECTED_JOBS"])
+    assert len(expected_jobs) == len(set(expected_jobs))
+    assert set(expected_jobs) == REQUIRED_GATING_JOB_IDS
+    assert set(step["env"]) == {"RESULTS", "EXPECTED_JOBS"}
+
+    run = step["run"]
+    assert run.lstrip().startswith("set -euo pipefail\n")
+    assert "jq -e --argjson expected \"$EXPECTED_JOBS\"" in run
+    assert "<<< \"$RESULTS\"" in run
+    for forbidden in (
+        "actions/checkout",
+        "actions/cache",
+        "upload-artifact",
+        "download-artifact",
+        "pip install",
+        "npm install",
+        "apt-get",
+        "curl ",
+        "wget ",
+        "http://",
+        "https://",
+        "git clone",
+        "scripts/",
+        "secrets.",
+    ):
+        assert forbidden not in run.lower(), (
+            f"Aggregate gate must not directly run {forbidden!r}"
+        )
+
+
+def test_required_checks_gate_has_fail_closed_structural_contract() -> None:
+    """The aggregate must cover the complete gating graph with no CI side effects."""
+    _assert_required_checks_gate_contract(_load_workflows()[FULL_REQUIRED_WORKFLOW])
+
+
+@pytest.mark.parametrize(
+    ("override", "expected_success"),
+    [
+        pytest.param(None, True, id="all-success"),
+        pytest.param(("lint", "failure"), False, id="failed"),
+        pytest.param(("lint", "cancelled"), False, id="cancelled"),
+        pytest.param(("lint", "skipped"), False, id="skipped"),
+        pytest.param(("lint", {}), False, id="missing-result-field"),
+        pytest.param(("lint", None), False, id="missing-job-result"),
+        pytest.param(("lint", "unknown"), False, id="unknown-result"),
+    ],
+)
+def test_required_checks_gate_result_table_fails_closed(
+    override: tuple[str, object] | None,
+    expected_success: bool,
+) -> None:
+    """Only the all-success result row may make the aggregate green."""
+    workflow = _load_workflows()[FULL_REQUIRED_WORKFLOW]
+    step = _required_gate_step(workflow)
+    env = {
+        **os.environ,
+        "RESULTS": json.dumps(_gate_results(override)),
+        "EXPECTED_JOBS": step["env"]["EXPECTED_JOBS"],
+    }
+
+    completed = subprocess.run(
+        ["bash", "-c", step["run"]],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert (completed.returncode == 0) is expected_success, completed.stderr
