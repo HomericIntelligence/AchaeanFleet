@@ -127,7 +127,7 @@ jobs:
           driver: docker
 
       - name: Build achaean-lifeboat
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a  # v7.3.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
         with:
           context: .
           file: bases/Dockerfile.lifeboat
@@ -187,14 +187,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: Lint bases/Dockerfile.lifeboat
-        uses: hadolint/hadolint-action@2a66e89f53d0771bb131a7fa31f3136336094aa6  # v3.4.0
+        uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387  # v3.5.0
         with:
           dockerfile: bases/Dockerfile.lifeboat
           config: .hadolint.yaml
           failure-threshold: error
 
       - name: Lint relay-forwarder/Dockerfile
-        uses: hadolint/hadolint-action@2a66e89f53d0771bb131a7fa31f3136336094aa6  # v3.4.0
+        uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387  # v3.5.0
         with:
           dockerfile: relay-forwarder/Dockerfile
           config: .hadolint.yaml
@@ -306,7 +306,7 @@ jobs:
           key: pixi-${{ runner.os }}-${{ hashFiles('pixi.lock') }}
 
       - name: Install pixi
-        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e  # v0.11.3
+        uses: prefix-dev/setup-pixi@d1af373bdf6d2a003fc7eb787cdc422fc85ab0aa  # v0.11.4
         with:
           cache: false
 
@@ -343,7 +343,7 @@ jobs:
             ${{ runner.os }}-dagger-npm-
 
       - name: Install Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v4.0.2
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v4.0.2
         with:
           node-version: '22'
 
@@ -616,7 +616,7 @@ jobs:
       # an internal pipeline input; the push-lifeboat job publishes the same
       # image to GHCR for the isolation lane and downstream consumers.
       - name: Build lifeboat image
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a  # v7.3.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
         with:
           context: .
           file: bases/Dockerfile.lifeboat
@@ -989,7 +989,7 @@ jobs:
 
       - name: Upload vessel Trivy SARIF
         if: always()
-        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea  # v3
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v3
         with:
           sarif_file: trivy-vessel.sarif
           category: trivy-${{ matrix.vessel.name }}
@@ -1026,7 +1026,7 @@ jobs:
           driver: docker
 
       - name: Build lifeboat
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a  # v7.3.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
         with:
           context: .
           file: bases/Dockerfile.lifeboat
@@ -1208,7 +1208,7 @@ jobs:
 
       - name: Build lifeboat (${{ matrix.vessel.base }})
         if: matrix.vessel.base != ''
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a  # v7.3.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
         with:
           context: .
           file: bases/Dockerfile.lifeboat
@@ -1333,7 +1333,7 @@ jobs:
         run: rm -rf /tmp/achaean-base-minimal.tar /tmp/achaean-base-minimal /tmp/achaean-lifeboat.tar /tmp/achaean-lifeboat
 
       - name: Build lifeboat (amd64 + arm64)
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a  # v7.3.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
         with:
           context: .
           file: bases/Dockerfile.lifeboat
@@ -1719,7 +1719,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: Log in to GHCR
-        uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6  # v4.7.0
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -1739,7 +1739,7 @@ jobs:
           echo "version=${version}" >> "$GITHUB_OUTPUT"
 
       - name: Build lifeboat image
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a  # v7.3.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
         with:
           context: .
           file: bases/Dockerfile.lifeboat
