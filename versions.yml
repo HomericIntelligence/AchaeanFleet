@@ -41,7 +41,7 @@ athena_tools:
 base_images:
   node:
     tag: "26-slim"
-    digest: "sha256:14bf3eac4bf209d906d3c41256597d3ab1f926b2e93a79e9bdfe1efd32454239"
+    digest: "sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e"
     used_by:
       - bases/Dockerfile.node
       - bases/Dockerfile.minimal
@@ -49,19 +49,19 @@ base_images:
       - vessels/scylla/Dockerfile
   python:
     tag: "3.14-slim"
-    digest: "sha256:656d12e70054d5fda18a045e2494c96701e9792dd1445f95b3d038df954f57e9"
+    digest: "sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0"
     used_by:
       - bases/Dockerfile.python
   python312:
     # Copy-only source stage in the aider vessel: aider-chat requires
     # >=3.10,<3.13, so that vessel carries its own interpreter.
     tag: "3.12-slim"
-    digest: "sha256:876416ecde9aca2bcc90e1fb0c7a9500bbf749f5788b70f82d4c5a5c2357f8b4"
+    digest: "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76"
     used_by:
       - vessels/aider/Dockerfile
   debian:
     tag: "bookworm-slim"
-    digest: "sha256:67b30a61dc87758f0caf819646104f29ecbda97d920aaf5edc834128ac8493d3"
+    digest: "sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c"
     used_by:
       - bases/Dockerfile.lifeboat
 

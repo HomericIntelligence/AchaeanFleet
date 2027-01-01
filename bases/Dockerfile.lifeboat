@@ -11,7 +11,7 @@
 #
 # Digest pinned: run scripts/pin-digests.sh to refresh when bumping the base.
 
-FROM debian:bookworm-slim@sha256:67b30a61dc87758f0caf819646104f29ecbda97d920aaf5edc834128ac8493d3
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 
 LABEL org.opencontainers.image.title="achaean-lifeboat"
 LABEL org.opencontainers.image.description="AchaeanFleet minimal lifeboat root for AI agent containers"

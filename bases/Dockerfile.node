@@ -8,7 +8,7 @@
 # Digest pinned: run scripts/pin-digests.sh to refresh when bumping base image versions.
 
 # Node.js 26 source stage — binary copied into runtime, no external scripts
-FROM node:26-slim@sha256:14bf3eac4bf209d906d3c41256597d3ab1f926b2e93a79e9bdfe1efd32454239 AS node-source
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS node-source
 
 # Internal base: built in this pipeline from a digest-pinned Debian root, so it
 # is referenced by tag rather than pinned to an external digest here.
